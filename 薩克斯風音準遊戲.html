@@ -1,0 +1,3047 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#ffe8cc" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="音準遊戲" />
+    <link rel="icon" href="data:," />
+    <script>
+      // PWA: manifest.json + icon-192.png / icon-512.png live next to
+      // this page on the hosted (link) version. Only attach them when
+      // they actually exist, so opening the offline single HTML file
+      // (no manifest beside it) stays silent and the game unaffected.
+      (function () {
+        try {
+          if (!/^https?:$/.test(window.location.protocol)) return;
+          fetch("manifest.json", { method: "HEAD" }).then(function (r) {
+            if (!r.ok) return;
+            var m = document.createElement("link");
+            m.rel = "manifest"; m.href = "manifest.json";
+            document.head.appendChild(m);
+            var a = document.createElement("link");
+            a.rel = "apple-touch-icon"; a.href = "icon-192.png";
+            document.head.appendChild(a);
+            var f = document.createElement("link");
+            f.rel = "icon"; f.type = "image/png"; f.sizes = "192x192";
+            f.href = "icon-192.png";
+            document.head.appendChild(f);
+          }).catch(function () { /* no manifest: plain web page */ });
+        } catch (e) { /* plain web page */ }
+      })();
+    </script>
+    <title>薩克斯風音準遊戲</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #fff4e0;
+        --panel: #ffffff;
+        --panel-2: #fff7ed;
+        --ink: #3d2c4e;
+        --ink-2: #75627f;
+        --line: #f3d9c8;
+        --brass: #e8590c;
+        --brass-soft: #ffe8cc;
+        --teal: #0b9e8a;
+        --teal-ink: #ffffff;
+        --green: #079455;
+        --green-bright: #12b76a;
+        --green-soft: #c9f7dc;
+        --amber: #b54708;
+        --amber-soft: #fef0c7;
+        --red: #d92d20;
+        --coral: #e6494d;
+        --sky: #1971c2;
+        --purple: #7048e8;
+        --track-side: #ffe4d6;
+        --shadow: 0 4px 0 rgba(230, 140, 60, 0.16);
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+      body {
+        font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+        background: linear-gradient(160deg, #fff7e0 0%, #ffeef5 55%, #e6f6ff 100%);
+        color: var(--ink);
+        -webkit-tap-highlight-color: transparent;
+      }
+      button {
+        font-family: inherit;
+        cursor: pointer;
+        color: inherit;
+        background: none;
+        border: none;
+        min-height: 2.75rem;
+      }
+      button:disabled { cursor: default; opacity: 0.38; }
+      button:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+      [hidden] { display: none !important; }
+
+      .wrap {
+        max-width: 1080px;
+        height: 100dvh;
+        margin: 0 auto;
+        padding:
+          calc(14px + env(safe-area-inset-top, 0px))
+          calc(16px + env(safe-area-inset-right, 0px))
+          calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)))
+          calc(16px + env(safe-area-inset-left, 0px));
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .screen {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .panel {
+        background: var(--panel);
+        border: 2px solid var(--line);
+        border-radius: 20px;
+        box-shadow: var(--shadow);
+      }
+
+      /* jianpu symbol: # same height at left, octave dots stacked above/below digit */
+      .jp { display: inline-flex; align-items: baseline; }
+      .jp .sharp { font-size: 0.92em; margin-right: 0.02em; font-weight: 900; }
+      .jp .digit { position: relative; display: inline-block; }
+      .jp .dots {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.045em;
+        pointer-events: none;
+      }
+      .jp .dots i {
+        display: block;
+        width: 0.11em;
+        height: 0.11em;
+        min-width: 3px;
+        min-height: 3px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .jp .dots.above { bottom: calc(100% + 0.02em); flex-direction: column-reverse; }
+      .jp .dots.below { top: calc(100% + 0.03em); }
+
+      /* ---------- home ---------- */
+      .home-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px 20px;
+        flex-wrap: wrap;
+        padding: 2px 2px 0;
+      }
+      .home-head h1 { font-size: 1.65rem; font-weight: 900; margin: 0; letter-spacing: 0.02em; color: #43305e; }
+      .home-head h1 .note-a { color: var(--coral); }
+      .home-head h1 .note-b { color: #f08c00; }
+      .home-head h1 .note-c { color: var(--sky); }
+      .home-head p { margin: 0; color: var(--ink-2); font-size: 0.98rem; font-weight: 700; }
+      .home-head-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+      .install-row { display: flex; align-items: center; gap: 10px; }
+      .install-btn {
+        min-height: 34px; padding: 0 14px; border-radius: 999px;
+        border: 2px solid var(--line); background: var(--panel);
+        color: var(--ink-2); font-size: 0.86rem; font-weight: 900; white-space: nowrap;
+        box-shadow: var(--shadow);
+      }
+      .install-btn:active { transform: translateY(2px); }
+      .install-hint {
+        margin: 0; font-size: 0.84rem; font-weight: 700; color: var(--ink-2);
+        background: var(--panel); border: 2px solid var(--line); border-radius: 999px;
+        padding: 4px 13px; white-space: nowrap;
+      }
+
+      .top-settings {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 24px;
+        padding: 12px 18px;
+      }
+      .ctl-group { display: flex; align-items: center; gap: 9px; }
+      .ctl-label { font-size: 0.8rem; font-weight: 900; letter-spacing: 0.08em; color: var(--ink-2); white-space: nowrap; }
+      .segmented {
+        display: flex;
+        gap: 4px;
+        border: 2px solid var(--line);
+        border-radius: 999px;
+        padding: 3px;
+        background: var(--panel-2);
+      }
+      .segmented button {
+        padding: 0 14px;
+        min-height: 38px;
+        font-size: 0.98rem;
+        font-weight: 700;
+        background: transparent;
+        color: var(--ink-2);
+        border-radius: 999px;
+        transition: background 0.15s, color 0.15s;
+        white-space: nowrap;
+      }
+      .segmented button[aria-pressed="true"] { background: var(--teal); color: var(--teal-ink); box-shadow: 0 3px 0 rgba(0,0,0,0.15); }
+      #inst-alto[aria-pressed="true"], #inst-tenor[aria-pressed="true"] { background: var(--coral); }
+      #a-440[aria-pressed="true"], #a-442[aria-pressed="true"] { background: var(--sky); }
+      .segmented .sub { font-size: 0.82rem; font-weight: 500; opacity: 0.85; }
+      .a-display { font-size: 0.95rem; font-weight: 900; color: var(--sky); font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 5.4em; }
+      .mic-btn-primary {
+        margin-left: auto;
+        min-height: 48px;
+        padding: 0 28px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #ff8787, var(--coral) 60%, #d6336c);
+        box-shadow: 0 4px 0 #a61e4d;
+        color: #fff;
+        font-size: 1.05rem;
+        font-weight: 900;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+      }
+      .mic-btn-primary:active { transform: translateY(3px); box-shadow: 0 1px 0 #a61e4d; }
+      .mic-btn-primary.listening { background: linear-gradient(135deg, #ffa8a8, var(--red)); box-shadow: 0 4px 0 #912018; }
+      .mic-state { margin: 0; font-size: 0.84rem; line-height: 1.45; color: var(--ink-2); flex: 1 1 55%; }
+      .web-version-link {
+        margin-left: auto; font-size: 0.84rem; font-weight: 900;
+        color: var(--sky); text-decoration: underline; text-underline-offset: 3px;
+        white-space: nowrap; padding: 2px 2px;
+      }
+      .mic-state b { color: var(--ink); }
+      .mic-state.blocked b { color: var(--red); }
+
+      .entry-cards {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+      }
+      .entry-card {
+        position: relative;
+        overflow: hidden;
+        text-align: left;
+        color: #fff;
+        border: none;
+        border-radius: 30px;
+        box-shadow: 0 7px 0 rgba(90, 50, 20, 0.22);
+        padding: 30px 32px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 16px;
+        min-height: 0;
+      }
+      .entry-card:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(90, 50, 20, 0.22); }
+      .entry-card::before {
+        content: ""; position: absolute; right: -70px; top: -90px;
+        width: 240px; height: 240px; border-radius: 50%;
+        background: rgba(255,255,255,0.16); pointer-events: none;
+      }
+      .entry-card::after {
+        position: absolute;
+        right: 22px;
+        bottom: 64px;
+        transform: rotate(10deg);
+        font-size: 6.2rem;
+        font-weight: 900;
+        color: rgba(255, 255, 255, 0.22);
+        pointer-events: none;
+        line-height: 1;
+      }
+      .entry-card.practice { background: linear-gradient(145deg, #12b886 0%, #15aabf 55%, #339af0 100%); }
+      .entry-card.practice::after { content: "\266B"; }
+      .entry-card.challenge { background: linear-gradient(145deg, #fa5252 0%, #e64980 52%, #9775fa 100%); }
+      .entry-card.challenge::after { content: "\2605"; }
+      .e-top, .e-tags, .e-gates, .e-bottom { position: relative; z-index: 1; }
+      .e-top { display: flex; align-items: center; gap: 16px; }
+      .e-badge {
+        flex: none; width: 76px; height: 76px; border-radius: 50%;
+        background: #ffffff; display: flex; align-items: center; justify-content: center;
+        font-size: 2rem; font-weight: 900; box-shadow: 0 4px 0 rgba(0,0,0,0.16);
+      }
+      .entry-card.practice .e-badge { color: #087f5b; }
+      .entry-card.challenge .e-badge { color: #d6336c; }
+      .e-heading { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+      .entry-card .e-title { font-size: 2.7rem; font-weight: 900; line-height: 1.15; }
+      .entry-card .e-desc { font-size: 1.14rem; font-weight: 600; color: rgba(255,255,255,0.96); }
+      .e-tags { display: flex; flex-wrap: wrap; gap: 9px; max-width: 24em; }
+      .e-tag {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 11px 20px; border-radius: 999px;
+        background: rgba(255,255,255,0.22); border: 1.5px solid rgba(255,255,255,0.6);
+        font-size: 1.14rem; font-weight: 900; white-space: nowrap;
+      }
+      .e-tag .arr { color: #ffe066; letter-spacing: -0.08em; }
+      .e-gates { display: flex; gap: 13px; align-items: flex-end; }
+      .e-gate {
+        width: 62px; height: 78px; flex: none;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(255,255,255,0.92);
+        border: 5px solid var(--gate-c, #339af0); border-bottom: none;
+        border-radius: 26px 26px 6px 6px;
+        color: var(--gate-c, #339af0);
+        font-size: 1.5rem; font-weight: 900;
+        box-shadow: 0 4px 0 rgba(0,0,0,0.14);
+      }
+      .e-gate.oni { background: #862e9c; color: #ffffff; border-color: #ffd93d; }
+      .e-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .entry-card .e-meta {
+        font-size: 0.98rem; font-weight: 900; color: #43305e;
+        background: #ffffff; border-radius: 999px; padding: 5px 16px;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .entry-card .e-meta.resume { background: #ffd93d; }
+      .e-go {
+        flex: none; width: 56px; height: 56px; border-radius: 50%;
+        background: #ffffff; display: flex; align-items: center; justify-content: center;
+        font-size: 1.5rem; font-weight: 900; box-shadow: 0 4px 0 rgba(0,0,0,0.16);
+      }
+      .entry-card.practice .e-go { color: #087f5b; }
+      .entry-card.challenge .e-go { color: #d6336c; }
+
+      /* ---------- level select map ---------- */
+      .map {
+        flex: 1;
+        min-height: 0;
+        position: relative;
+        width: 100%;
+        max-width: 840px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-evenly;
+        padding: 4px 8px;
+      }
+      .map-path { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+      .level-card {
+        position: relative;
+        z-index: 1;
+        width: min(450px, 80%);
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        text-align: left;
+        color: #fff;
+        border: none;
+        border-radius: 24px;
+        box-shadow: 0 5px 0 rgba(90, 50, 20, 0.22);
+        padding: 14px 18px;
+        min-height: 0;
+      }
+      .level-card:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(90, 50, 20, 0.22); }
+      .level-card:nth-of-type(odd) { align-self: flex-start; }
+      .level-card:nth-of-type(even) { align-self: flex-end; }
+      .level-card[data-mode="level1"] { background: linear-gradient(135deg, #339af0, #1971c2); }
+      .level-card[data-mode="level2"] { background: linear-gradient(135deg, #20c997, #099268); }
+      .level-card[data-mode="level3"] { background: linear-gradient(135deg, #9775fa, #7048e8); }
+      .level-card[data-mode="level4"] { background: linear-gradient(135deg, #e64980, #862e9c); }
+      .level-card[data-mode="oni"] { background: linear-gradient(135deg, #862e9c, #d6336c); }
+      .level-card[data-mode="practice"] { background: linear-gradient(135deg, #20c997, #339af0); }
+      .level-card[data-mode="practiceDown"] { background: linear-gradient(135deg, #4dabf7, #7048e8); }
+      .level-card[data-mode="practiceUpDown"] { background: linear-gradient(135deg, #fab005, #e8590c); }
+      .level-card[data-mode="practiceDownUp"] { background: linear-gradient(135deg, #9775fa, #e64980); }
+      .level-badge {
+        flex: none;
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.6rem;
+        font-weight: 900;
+        box-shadow: 0 3px 0 rgba(0,0,0,0.18);
+      }
+      .level-card[data-mode="level1"] .level-badge { color: #1971c2; }
+      .level-card[data-mode="level2"] .level-badge { color: #099268; }
+      .level-card[data-mode="level3"] .level-badge { color: #7048e8; }
+      .level-card[data-mode="level4"] .level-badge { color: #c2255c; }
+      .level-card[data-mode="oni"] .level-badge { color: #a61e4d; }
+      .level-card[data-mode="practice"] .level-badge { color: #087f5b; }
+      .level-card[data-mode="practiceDown"] .level-badge { color: #7048e8; }
+      .level-card[data-mode="practiceUpDown"] .level-badge { color: #d9480f; }
+      .level-card[data-mode="practiceDownUp"] .level-badge { color: #c2255c; }
+      /* cute little devil horns on the oni badge */
+      .level-card[data-mode="oni"] .level-badge::before,
+      .level-card[data-mode="oni"] .level-badge::after {
+        content: ""; position: absolute; top: -8px;
+        border-left: 6px solid transparent; border-right: 6px solid transparent;
+        border-bottom: 12px solid #862e9c;
+      }
+      .level-card[data-mode="oni"] .level-badge::before { left: 6px; transform: rotate(-16deg); }
+      .level-card[data-mode="oni"] .level-badge::after { right: 6px; transform: rotate(16deg); }
+      .level-card[data-mode="oni"] .l-desc { padding-top: 0.62em; } /* room for three octave dots */
+      .level-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .level-info .l-title { font-size: 1.45rem; font-weight: 900; line-height: 1.25; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .hell-tag {
+        font-size: 0.82rem;
+        font-weight: 900;
+        color: #7a2e0e;
+        background: #ffd93d;
+        border-radius: 999px;
+        padding: 2px 10px;
+        transform: rotate(-4deg);
+      }
+      .level-info .l-desc { font-size: 0.98rem; font-weight: 500; color: rgba(255,255,255,0.95); padding-top: 0.34em; padding-bottom: 0.18em; white-space: nowrap; }
+      .level-info .l-desc .jp { font-weight: 900; color: #fff; margin: 0 0.06em; }
+      .level-info .l-meta {
+        align-self: flex-start;
+        font-size: 0.85rem;
+        font-weight: 900;
+        color: #43305e;
+        background: #ffffff;
+        border-radius: 999px;
+        padding: 2px 11px;
+      }
+      .level-info .l-meta.resume { background: #ffd93d; }
+      .level-stars { margin-left: auto; font-size: 1.05rem; letter-spacing: 0.12em; color: rgba(255,255,255,0.75); white-space: nowrap; }
+      /* practice direction select: four big cards filling one screen */
+      .practice-map {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-auto-rows: 1fr;
+        gap: 16px;
+        max-width: 960px;
+        align-content: stretch;
+      }
+      .practice-map .level-card { align-self: stretch; width: auto; padding: 22px 24px; }
+      .practice-map .level-badge { width: 62px; height: 62px; font-size: 1.9rem; }
+      .practice-map .level-badge.pair { font-size: 1.4rem; letter-spacing: -0.1em; }
+      .practice-map .level-info .l-title { font-size: 1.75rem; }
+      .practice-map .level-info .l-desc { font-size: 1.02rem; }
+      .practice-map .level-stars { display: none; }
+
+      /* ---------- challenge map decor ---------- */
+      .map-decor { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+      .map-decor .cloud, .scene-decor .cloud {
+        position: absolute; width: 74px; height: 24px; border-radius: 999px;
+        background: rgba(255,255,255,0.92); box-shadow: 0 3px 0 rgba(90,50,20,0.08);
+        animation: cloud-drift 7s ease-in-out infinite alternate;
+      }
+      .map-decor .cloud::before, .scene-decor .cloud::before,
+      .map-decor .cloud::after, .scene-decor .cloud::after {
+        content: ""; position: absolute; border-radius: 50%; background: inherit;
+      }
+      .map-decor .cloud::before, .scene-decor .cloud::before { width: 34px; height: 34px; left: 12px; top: -17px; }
+      .map-decor .cloud::after, .scene-decor .cloud::after { width: 24px; height: 24px; right: 10px; top: -11px; }
+      @keyframes cloud-drift { from { transform: translateX(-7px); } to { transform: translateX(9px); } }
+      .map-decor .sparkle { position: absolute; font-weight: 900; line-height: 1; animation: sparkle-twinkle 1.8s ease-in-out infinite alternate; }
+      @keyframes sparkle-twinkle { from { transform: scale(0.8) rotate(-8deg); opacity: 0.55; } to { transform: scale(1.15) rotate(8deg); opacity: 1; } }
+      .map-decor .hill { position: absolute; border-radius: 50%; }
+      .level-card { overflow: hidden; }
+      .level-card::before {
+        content: ""; position: absolute; right: -34px; bottom: -58px; width: 190px; height: 110px;
+        border-radius: 50%; background: rgba(255,255,255,0.20); pointer-events: none;
+      }
+      .level-card::after {
+        content: "\2605"; position: absolute; right: 14px; top: 8px; font-size: 1.15rem;
+        color: rgba(255,255,255,0.75); pointer-events: none;
+      }
+      .level-badge, .level-info, .level-stars { position: relative; z-index: 1; }
+
+      /* ---------- play themes ---------- */
+      #screen-play { --theme: #20c997; --theme-dark: #087f5b; --theme-soft: #e6fcf5; --ball-a: #63e6be; --ball-b: #0ca678; }
+      #screen-play[data-theme="level1"] { --theme: #339af0; --theme-dark: #1971c2; --theme-soft: #e7f5ff; --ball-a: #74c0fc; --ball-b: #1971c2; }
+      #screen-play[data-theme="level2"] { --theme: #20c997; --theme-dark: #087f5b; --theme-soft: #e6fcf5; --ball-a: #63e6be; --ball-b: #099268; }
+      #screen-play[data-theme="level3"] { --theme: #9775fa; --theme-dark: #7048e8; --theme-soft: #f3f0ff; --ball-a: #b197fc; --ball-b: #7048e8; }
+      #screen-play[data-theme="level4"] { --theme: #e64980; --theme-dark: #a61e4d; --theme-soft: #fff0f6; --ball-a: #faa2c1; --ball-b: #c2255c; }
+      #screen-play[data-theme="oni"] { --theme: #d6336c; --theme-dark: #862e9c; --theme-soft: #f8f0fc; --ball-a: #e599f7; --ball-b: #a61e4d; }
+      #screen-play[data-theme="oni"] .range-chart { background: linear-gradient(180deg, #ffffff, #f8f0fc); border-color: #e599f7; }
+      #screen-play[data-theme="oni"] .range-chart .chart-title { color: #862e9c; }
+      #screen-play[data-theme="oni"] .chart-cell.current { background: #c2255c; box-shadow: 0 0 0 3px #ffd93d, 0 4px 10px rgba(194, 37, 92, 0.45); }
+      #screen-play .t-mode { color: var(--theme-dark); }
+      #screen-play .target { background: linear-gradient(180deg, #ffffff, var(--theme-soft)); border-color: var(--theme); }
+      #screen-play .ball { background: radial-gradient(circle at 32% 28%, #ffffff 0%, var(--ball-a) 38%, var(--ball-b) 78%); }
+      .back-btn {
+        min-height: 42px;
+        padding: 0 16px;
+        border-radius: 999px;
+        border: 2.5px solid var(--theme, #b197fc);
+        color: var(--theme-dark, #7048e8);
+        background: var(--theme-soft, #f3f0ff);
+        font-size: 1rem;
+        font-weight: 900;
+        white-space: nowrap;
+      }
+
+      /* ---------- play / end top bar ---------- */
+      .topbar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 8px 8px 18px;
+      }
+      .topbar .t-mode { font-size: 1.25rem; font-weight: 900; white-space: nowrap; }
+      .topbar .t-progress { font-size: 1rem; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .topbar .spacer { flex: 1; }
+      .mic-btn-small {
+        min-height: 46px;
+        padding: 0 18px;
+        border-radius: 999px;
+        border: 2.5px solid var(--coral);
+        color: var(--coral);
+        background: #fff0f0;
+        font-size: 1rem;
+        font-weight: 900;
+        white-space: nowrap;
+      }
+      .mic-btn-small.listening { border-color: var(--red); color: #fff; background: var(--red); }
+
+      /* ---------- progress dots ---------- */
+      .progress-dots {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        justify-content: center;
+        align-items: center;
+        padding: 2px 8px;
+        min-height: 22px;
+      }
+      .dot {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #ead9c8;
+        border: 2px solid #e3cdb4;
+        flex: none;
+      }
+      .dot { position: relative; }
+      .dot.passed { background: var(--green-bright); border-color: var(--green); }
+      .dot.passed::after {
+        content: "\2605"; position: absolute; inset: 0; display: flex;
+        align-items: center; justify-content: center;
+        font-size: 9px; line-height: 1; color: #ffffff;
+      }
+      .dot.skipped { background: #fab005; border-color: #f08c00; }
+      .dot.current {
+        width: 19px;
+        height: 19px;
+        background: var(--theme, var(--coral));
+        border-color: #ffffff;
+        box-shadow: 0 0 0 3px #ffd93d;
+        animation: chip-bounce 0.9s ease-in-out infinite;
+      }
+      .chip {
+        position: relative;
+        min-width: 40px;
+        height: 42px;
+        padding: 4px 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid var(--line);
+        border-radius: 12px;
+        background: var(--panel-2);
+        color: var(--ink-2);
+        font-size: 1.08rem;
+        font-weight: 700;
+        line-height: 1.2;
+      }
+      .chip .mark {
+        position: absolute;
+        top: 0;
+        right: 3px;
+        font-size: 0.62rem;
+        font-weight: 900;
+        line-height: 1.2;
+      }
+      .chip.passed { background: var(--green-soft); border-color: var(--green); color: var(--ink); }
+      .chip.passed .mark { color: var(--green); }
+      .chip.skipped { background: var(--amber-soft); border-color: var(--amber); color: var(--ink); }
+      .chip.skipped .mark { color: var(--amber); }
+      .chip.current { background: var(--coral); border-color: var(--coral); color: #fff; }
+      @keyframes chip-bounce {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-3px); }
+      }
+      .chip.current .mark { color: #fff; }
+
+      /* ---------- play body + full-range chart (practice) ---------- */
+      .play-body { flex: 1; min-height: 0; display: flex; gap: 12px; }
+      .play-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+      .range-chart {
+        flex: none;
+        width: 308px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        background: linear-gradient(180deg, #ffffff, #e6fcf5);
+        border-color: #63e6be;
+      }
+      .range-chart .chart-title { font-size: 0.92rem; font-weight: 900; letter-spacing: 0.14em; color: #087f5b; text-align: center; }
+      .chart-grid {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        grid-template-rows: repeat(4, clamp(46px, 11.5vh, 88px));
+        align-content: center;
+        gap: 5px;
+      }
+      .chart-grid.rows-5 { grid-template-rows: repeat(5, clamp(38px, 9.2vh, 72px)); }
+      .chart-cell {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        border: 2px solid #d3f9d8;
+        background: #f4fbf7;
+        color: #9db8ad;
+        font-size: 0.98rem;
+        font-weight: 700;
+        line-height: 1.15;
+        padding-top: 0.34em;
+        padding-bottom: 0.16em;
+        min-height: 0;
+      }
+      .chart-cell.blank { border-color: transparent; background: transparent; }
+      .chart-cell.passed { background: var(--green-soft); border-color: var(--green-bright); color: #087f5b; }
+      .chart-cell.skipped { background: #e9ecef; border-color: #e03131; color: #868e96; }
+      .chart-cell.dimmed { opacity: 0.32; }
+      .chart-cell.current {
+        background: #12b76a;
+        border-color: #ffd93d;
+        color: #ffffff;
+        font-size: 1.12rem;
+        font-weight: 900;
+        box-shadow: 0 0 0 3px #ffd93d, 0 4px 10px rgba(18, 183, 106, 0.45);
+        transform: scale(1.22);
+        z-index: 2;
+        animation: chip-bounce 0.9s ease-in-out infinite;
+      }
+
+      /* ---------- challenge scene decor ---------- */
+      .target { position: relative; overflow: hidden; }
+      .scene-decor { position: absolute; inset: 0; pointer-events: none; }
+      #screen-play[data-theme="practice"] .scene-decor,
+      #screen-play[data-theme="practiceDown"] .scene-decor,
+      #screen-play[data-theme="practiceUpDown"] .scene-decor,
+      #screen-play[data-theme="practiceDownUp"] .scene-decor { display: none; }
+      .scene-decor .cloud { width: 64px; height: 20px; opacity: 0.85; }
+      .scene-decor .hill { position: absolute; border-radius: 50%; background: var(--theme); }
+      .scene-decor .hill.h1 { width: 46%; height: 74px; left: -8%; bottom: -46px; opacity: 0.20; }
+      .scene-decor .hill.h2 { width: 52%; height: 88px; right: -10%; bottom: -56px; opacity: 0.28; }
+      .scene-decor .scene-note { position: absolute; font-weight: 900; line-height: 1; color: var(--theme-dark); opacity: 0.38; animation: sparkle-twinkle 2.2s ease-in-out infinite alternate; }
+      .scene-decor .scene-star { position: absolute; font-weight: 900; line-height: 1; color: #fab005; opacity: 0.8; animation: sparkle-twinkle 1.6s ease-in-out infinite alternate; }
+      .target-caption, .big-note, .actual-name, .heard-name { position: relative; z-index: 1; }
+      #screen-play:not([data-theme="practice"]):not([data-theme="practiceDown"]):not([data-theme="practiceUpDown"]):not([data-theme="practiceDownUp"]) .ball-track {
+        background: linear-gradient(180deg, #e7f5ff 0%, #fff8e6 58%, #d3f9d8 100%);
+      }
+
+      /* ---------- target note ---------- */
+      .target {
+        background: linear-gradient(180deg, #ffffff, #fff8e6);
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 6px 12px;
+        text-align: center;
+      }
+      .target-caption { font-size: 0.88rem; font-weight: 700; letter-spacing: 0.16em; color: var(--ink-2); }
+      .big-note {
+        font-size: clamp(84px, 16vh, 132px);
+        font-weight: 900;
+        line-height: 1.15;
+        margin-top: 0.42em; /* room for up to three octave dots above */
+        margin-bottom: 0.2em; /* room for the low octave dot below */
+      }
+      .actual-name { font-size: 1.18rem; font-weight: 700; color: #d6336c; min-height: 1.55em; }
+      .big-note.pop { animation: note-pop 0.55s ease; }
+      @keyframes note-pop {
+        0% { transform: scale(1); }
+        40% { transform: scale(1.18) rotate(-3deg); }
+        100% { transform: scale(1); }
+      }
+      .actual-name .dim { color: var(--ink-2); font-weight: 500; font-size: 0.96rem; }
+      .heard-name { font-size: 0.98rem; font-weight: 700; color: var(--red); min-height: 1.5em; }
+
+      /* ---------- tuner ---------- */
+      .tuner { padding: 10px 20px 12px; }
+      .status {
+        text-align: center;
+        font-size: 1.22rem;
+        font-weight: 700;
+        min-height: 1.65em;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .status.good { color: var(--green); }
+      .status.warn { color: var(--amber); }
+      .status.bad { color: var(--red); }
+      .status.dim { color: var(--ink-2); font-weight: 500; }
+      .gauge {
+        position: relative;
+        height: 56px;
+        margin: 2px 2px 0;
+        border-radius: 16px;
+        overflow: hidden;
+        border: 2px solid var(--line);
+        background: linear-gradient(
+          to right,
+          #fa5252 0%, #fd7e14 11%, #ffd43b 22%, #d3f9d8 30%,
+          #8ce99a 34%, #40c057 42%, #099268 50%,
+          #40c057 58%, #8ce99a 66%, #d3f9d8 70%,
+          #ffd43b 78%, #fd7e14 89%, #fa5252 100%
+        );
+      }
+      .gauge .zone-label {
+        position: absolute;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 0.85rem;
+        font-weight: 900;
+        color: #ffffff;
+        text-shadow: 0 1px 3px rgba(8, 127, 91, 0.65);
+        white-space: nowrap;
+        pointer-events: none;
+      }
+      .gauge .tick { position: absolute; top: 0; bottom: 0; width: 1.5px; background: rgba(255,255,255,0.55); pointer-events: none; }
+      .gauge .tick.center { width: 2.5px; background: #ffffff; opacity: 0.85; }
+      .needle-wrap { position: absolute; inset: 0; pointer-events: none; will-change: transform, opacity; }
+      .needle {
+        position: absolute;
+        left: 50%;
+        top: 3px;
+        bottom: 3px;
+        width: 5px;
+        margin-left: -2.5px;
+        border-radius: 3px;
+        background: var(--purple);
+        color: var(--purple);
+        transition: background 0.15s, color 0.15s;
+      }
+      .needle::before {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: -1px;
+        transform: translateX(-50%);
+        border: 7px solid transparent;
+        border-top: 9px solid currentColor;
+        width: 0;
+        height: 0;
+      }
+      .needle.in-tune { background: #ffffff; color: #ffffff; box-shadow: 0 0 0 2px rgba(8, 127, 91, 0.6); }
+      .needle.off { background: #d9480f; color: #d9480f; }
+      .gauge-labels {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: var(--ink-2);
+        padding: 5px 2px 0;
+      }
+      .gauge-labels .mid { color: var(--green); }
+      .beats-row { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+      .beats-label {
+        font-size: 0.94rem;
+        font-weight: 700;
+        color: var(--ink-2);
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      /* Ball rolling through four gates: one gate per beat. */
+      .ball-track {
+        position: relative;
+        flex: 1;
+        height: 74px;
+        border-radius: 999px;
+        background: linear-gradient(180deg, #fff8e6, #ffefdb);
+        border: 2px solid var(--line);
+        overflow: hidden;
+      }
+      .ball-track::before {
+        content: "";
+        position: absolute;
+        left: 4%;
+        right: 4%;
+        top: 62%;
+        border-top: 4px dashed #f3c48f;
+      }
+      .gate {
+        position: absolute;
+        bottom: 12px;
+        width: 46px;
+        height: 58px;
+        margin-left: -23px;
+        border: 6px solid var(--gate-color, #f08c00);
+        border-bottom: none;
+        border-radius: 26px 26px 0 0;
+        background: rgba(255, 255, 255, 0.35);
+        transition: background 0.25s, box-shadow 0.25s;
+      }
+      .gate::after {
+        content: "\2605";
+        position: absolute;
+        top: -17px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 0.95rem;
+        line-height: 1;
+        color: var(--gate-color, #f08c00);
+        opacity: 0.45;
+      }
+      .gate::before {
+        content: ""; position: absolute; right: 5px; top: 56%;
+        width: 7px; height: 7px; border-radius: 50%;
+        background: var(--gate-color, #f08c00);
+      }
+      .gate.lit {
+        background: var(--gate-soft, #ffe8cc);
+        box-shadow: 0 0 18px var(--gate-color, #f08c00);
+      }
+      .gate.lit::after { opacity: 1; }
+      .gate.pop { animation: gate-pop 0.5s ease; }
+      @keyframes gate-pop {
+        0% { transform: scale(1); }
+        40% { transform: scale(1.22); }
+        100% { transform: scale(1); }
+      }
+      .ball {
+        --evo: 40px;
+        position: absolute;
+        top: 62%;
+        left: 7.5%;
+        width: 40px;
+        height: 40px;
+        margin-left: -20px;
+        margin-top: -20px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 32% 28%, #ffe3e3 0%, #ff8787 38%, var(--coral) 72%, #c2255c 100%);
+        box-shadow: 0 4px 8px rgba(194, 37, 92, 0.35), inset 0 -5px 8px rgba(0,0,0,0.15);
+        transition: left 0.16s linear;
+        z-index: 2;
+      }
+      .ball-face { position: absolute; inset: 0; display: block; }
+      :is(.ball, .evo-ball) .eye {
+        position: absolute;
+        top: 38%;
+        width: 5px;
+        height: 7px;
+        border-radius: 50%;
+        background: #43305e;
+      }
+      :is(.ball, .evo-ball) .eye.left { left: 30%; }
+      :is(.ball, .evo-ball) .eye.right { right: 30%; }
+      :is(.ball, .evo-ball) .cheek {
+        position: absolute; top: 52%; width: 8px; height: 6px; border-radius: 50%;
+        background: rgba(250, 82, 82, 0.55); opacity: 0.45; transition: opacity 0.2s;
+      }
+      :is(.ball, .evo-ball) .cheek.left { left: 12%; }
+      :is(.ball, .evo-ball) .cheek.right { right: 12%; }
+      :is(.ball, .evo-ball).happy .cheek, .evo-ball .cheek { opacity: 1; }
+      :is(.ball, .evo-ball) .eye { animation: ball-blink 3.4s ease-in-out infinite; transform-origin: center; }
+      @keyframes ball-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.12); } }
+      :is(.ball, .evo-ball).happy .smile, .evo-ball .smile { width: 20px; height: 12px; margin-left: -10px; }
+      :is(.ball, .evo-ball) .smile {
+        position: absolute;
+        left: 50%;
+        top: 52%;
+        width: 16px;
+        height: 9px;
+        margin-left: -8px;
+        border-bottom: 3.5px solid #43305e;
+        border-radius: 0 0 16px 16px;
+      }
+      .ball.celebrate { animation: ball-jump 0.45s ease-in-out 2; }
+      @keyframes ball-jump {
+        0%, 100% { margin-top: -20px; }
+        50% { margin-top: -40px; }
+      }
+
+
+      /* ---------- evolving ball (challenge stages) ----------
+         Same round face at every stage; equipment is added per level.
+         Used by the play ball, the level map and the end preview. */
+      .evo-ball {
+        --evo: 66px;
+        position: relative; flex: none; display: block;
+        width: var(--evo); height: var(--evo); border-radius: 50%;
+        background: radial-gradient(circle at 32% 28%, #ffffff 0%, #74c0fc 38%, #1971c2 80%);
+        box-shadow: 0 4px 8px rgba(67,48,94,0.28), inset 0 -5px 8px rgba(0,0,0,0.15);
+      }
+      .evo-ball.stage-level2 { background: radial-gradient(circle at 32% 28%, #ffffff 0%, #63e6be 38%, #099268 80%); }
+      .evo-ball.stage-level3 { background: radial-gradient(circle at 32% 28%, #ffffff 0%, #b197fc 38%, #7048e8 80%); }
+      .evo-ball.stage-level4 { background: radial-gradient(circle at 32% 28%, #ffffff 0%, #faa2c1 38%, #c2255c 80%); }
+      .evo-ball.stage-oni { background: radial-gradient(circle at 32% 28%, #ffffff 0%, #e599f7 38%, #a61e4d 80%); }
+      .evo-slot { margin-left: auto; flex: none; position: relative; z-index: 1; padding: 6px 8px 2px 2px; }
+      .equip { position: absolute; display: none; pointer-events: none; }
+      .stage-level1 .equip.cap, .stage-level2 .equip.headband, .stage-level2 .equip.backpack,
+      .stage-level3 .equip.goggles, .stage-level3 .equip.cape,
+      .stage-level4 .equip.helmet, .stage-level4 .equip.shield, .stage-level4 .equip.sword,
+      .stage-oni .equip.horn, .stage-oni .equip.armor, .stage-oni .equip.cape,
+      .stage-oni .equip.shield, .stage-oni .equip.sword { display: block; }
+      .equip.cap {
+        left: 17%; top: -7%; width: 66%; height: 36%;
+        background: linear-gradient(180deg, #ffe066, #fab005);
+        border-radius: 999px 999px 10px 10px; z-index: 3;
+      }
+      .equip.cap::before {
+        content: ""; position: absolute; left: 44%; top: -16%;
+        width: 13%; height: 30%; border-radius: 50%; background: #e8590c;
+      }
+      .equip.cap::after {
+        content: ""; position: absolute; left: -14%; bottom: -20%;
+        width: 128%; height: 30%; border-radius: 999px; background: #f08c00;
+      }
+      .equip.headband {
+        left: 3%; top: 13%; width: 94%; height: 17%;
+        background: #0b9e8a; border-radius: 999px; transform: rotate(-4deg); z-index: 3;
+      }
+      .equip.headband::before {
+        content: ""; position: absolute; right: -4%; top: -34%;
+        width: 20%; height: 95%; border-radius: 50%; background: #087f5b;
+      }
+      .equip.headband::after {
+        content: ""; position: absolute; right: -10%; top: 55%;
+        width: 13%; height: 150%; border-radius: 999px; background: #12b886;
+        transform: rotate(18deg);
+      }
+      .equip.backpack {
+        right: -15%; top: 36%; width: 36%; height: 48%;
+        background: linear-gradient(180deg, #ffa94d, #e8590c);
+        border-radius: 38% 38% 30% 30%; z-index: -1;
+      }
+      .equip.backpack::after {
+        content: ""; position: absolute; left: 18%; top: 16%;
+        width: 64%; height: 42%; border-radius: 30%;
+        background: rgba(255,255,255,0.45);
+      }
+      .equip.cape {
+        left: -17%; top: 30%; width: 134%; height: 72%;
+        background: linear-gradient(180deg, #9775fa, #7048e8);
+        border-radius: 42% 42% 52% 52% / 30% 30% 70% 70%; z-index: -1;
+      }
+      .stage-oni .equip.cape { background: linear-gradient(180deg, #862e9c, #5f1a72); }
+      .equip.goggles { left: 12%; top: 15%; width: 76%; height: 27%; z-index: 3; }
+      .equip.goggles::before {
+        content: ""; position: absolute; left: -8%; right: -8%; top: 38%;
+        height: 26%; background: #7048e8; border-radius: 999px;
+      }
+      .equip.goggles i {
+        position: absolute; top: 0; width: 42%; height: 100%;
+        border: calc(var(--evo, 40px) * 0.075) solid #fab005;
+        background: rgba(255,255,255,0.38); border-radius: 50%;
+      }
+      .equip.goggles i:first-child { left: 2%; }
+      .equip.goggles i:last-child { right: 2%; }
+      .equip.helmet {
+        left: 9%; top: -11%; width: 82%; height: 44%;
+        background: linear-gradient(180deg, #f1f3f5, #adb5bd);
+        border-radius: 999px 999px 12px 12px; z-index: 3;
+      }
+      .equip.helmet::before {
+        content: ""; position: absolute; left: 42%; top: -42%;
+        width: 17%; height: 62%; border-radius: 999px; background: #e64980;
+      }
+      .equip.helmet::after {
+        content: ""; position: absolute; left: 0; right: 0; bottom: 0;
+        height: 24%; background: #e64980; border-radius: 0 0 10px 10px;
+      }
+      .equip.shield {
+        left: -19%; bottom: 0; width: 44%; height: 54%; z-index: 4;
+        background: linear-gradient(180deg, #a5d8ff, #4dabf7);
+        border: calc(var(--evo, 40px) * 0.07) solid #1971c2;
+        border-radius: 46% 46% 56% 56% / 34% 34% 66% 66%;
+        display: none; align-items: center; justify-content: center;
+        color: #ffffff; font-size: calc(var(--evo, 40px) * 0.3); font-weight: 900;
+      }
+      .stage-level4 .equip.shield, .stage-oni .equip.shield { display: flex; }
+      .equip.sword {
+        right: -13%; top: 4%; width: 13%; height: 62%; z-index: 4;
+        background: linear-gradient(90deg, #e9ecef, #adb5bd);
+        border-radius: 999px 999px 4px 4px; transform: rotate(26deg);
+        transform-origin: 50% 85%;
+      }
+      .equip.sword::before {
+        content: ""; position: absolute; left: -95%; bottom: 12%;
+        width: 290%; height: 11%; border-radius: 999px; background: #fab005;
+      }
+      .equip.sword::after {
+        content: ""; position: absolute; left: 18%; bottom: -20%;
+        width: 64%; height: 34%; border-radius: 999px; background: #862e9c;
+      }
+      .equip.horn {
+        top: -17%; width: 27%; height: 32%; z-index: 3;
+        background: #862e9c; clip-path: polygon(50% 0, 100% 100%, 0 100%);
+      }
+      .equip.horn.left { left: 3%; transform: rotate(-18deg); }
+      .equip.horn.right { right: 3%; transform: rotate(18deg); }
+      .equip.armor {
+        left: 21%; bottom: -3%; width: 58%; height: 36%; z-index: 2;
+        background: linear-gradient(180deg, #e9ecef, #868e96);
+        border-radius: 14px 14px 999px 999px;
+      }
+      .equip.armor::after {
+        content: ""; position: absolute; left: 41%; top: 22%;
+        width: 18%; height: 42%; border-radius: 50%; background: #e64980;
+        box-shadow: 0 0 0 calc(var(--evo, 40px) * 0.035) #ffd93d;
+      }
+      .evo-preview { margin-top: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+      .evo-row { display: flex; align-items: center; gap: 16px; padding: 8px 6px 2px; }
+      .evo-row .evo-ball { --evo: 74px; animation: evo-bounce 0.85s ease-in-out infinite; }
+      .evo-row .evo-next .evo-ball { animation-delay: 0.22s; }
+      .evo-arrow { font-size: 2rem; font-weight: 900; color: #e8590c; animation: evo-arrow 0.85s ease-in-out infinite; }
+      .evo-text { margin: 0; font-size: 1.08rem; font-weight: 900; color: #a61e4d; }
+      @keyframes evo-bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+      @keyframes evo-arrow { 0%,100% { transform: translateX(0); } 50% { transform: translateX(6px); } }
+
+      /* ---------- actions ---------- */
+      .ball-panel { padding: 8px 16px; }
+      .ball-panel .beats-row { margin-top: 0; }
+      .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 560px; width: 100%; margin: 0 auto; }
+      .actions button {
+        min-height: 58px;
+        border-radius: 999px;
+        font-size: 1.14rem;
+        font-weight: 900;
+        border: 2.5px solid var(--line);
+        background: var(--panel);
+        box-shadow: 0 4px 0 rgba(90, 50, 20, 0.16);
+        white-space: nowrap;
+        padding: 0 6px;
+      }
+      .actions button:not(:disabled):active { background: var(--panel-2); }
+      .actions .skip-btn { color: var(--amber); border-color: #f08c00; background: var(--amber-soft); }
+      #redo-btn { color: var(--sky); border-color: #74c0fc; background: #e7f5ff; }
+
+      .actions button:not(:disabled):active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(90, 50, 20, 0.16); }
+
+      /* ---------- end overlay (same fixed page) ---------- */
+      .end-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 6;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 14px;
+        background: rgba(67, 48, 94, 0.38);
+        border-radius: 20px;
+      }
+      .end-card {
+        background: linear-gradient(180deg, #ffffff, #fff0f6);
+        width: min(580px, 100%);
+        max-height: 100%;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 20px 24px;
+        gap: 8px;
+        border: 3px solid #ffd93d;
+        border-radius: 26px;
+        box-shadow: 0 8px 0 rgba(90, 50, 20, 0.25);
+      }
+      .end-mode-line { font-size: 0.95rem; font-weight: 900; color: var(--ink-2); }
+      .end-title { font-size: clamp(2.4rem, 8vh, 3.6rem); font-weight: 900; line-height: 1.2; }
+      .end-title.clear { color: #d6336c; }
+      .end-stars { font-size: 2.6rem; line-height: 1.1; letter-spacing: 0.18em; }
+      .end-stars .on { color: #fab005; text-shadow: 0 3px 0 rgba(240, 140, 0, 0.35); display: inline-block; animation: star-bounce 0.8s ease-in-out infinite; }
+      .end-stars .on:nth-child(2) { animation-delay: 0.15s; }
+      .end-stars .on:nth-child(3) { animation-delay: 0.3s; }
+      .end-stars .off { color: #e9d8c8; }
+      @keyframes star-bounce {
+        0%, 100% { transform: translateY(0) rotate(-4deg); }
+        50% { transform: translateY(-8px) rotate(4deg); }
+      }
+      .end-sub { font-size: 1.12rem; color: var(--ink-2); font-weight: 500; line-height: 1.65; max-width: 34em; }
+      .failed-wrap { margin-top: 10px; }
+      .failed-label { font-size: 0.92rem; font-weight: 700; letter-spacing: 0.12em; color: var(--amber); margin-bottom: 8px; }
+      .failed-list { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+      .failed-list .chip { min-width: 52px; height: 52px; font-size: 1.3rem; }
+      .failed-list.many .chip { min-width: 40px; height: 40px; font-size: 1.05rem; }
+      .unstable-wrap {
+        width: 100%; border-radius: 18px; padding: 12px 14px;
+        background: #fff8e6; border: 2.5px solid #fab005;
+      }
+      .unstable-wrap.all-stable { background: #e6fcf5; border-color: #63e6be; }
+      .unstable-label { color: #d9480f; font-size: 1.22rem; font-weight: 900; letter-spacing: 0.04em; }
+      .unstable-wrap.all-stable .unstable-label { color: #087f5b; }
+      .unstable-wrap .failed-list .chip { min-width: 62px; height: 62px; font-size: 1.55rem; border-width: 2.5px; }
+      #retry-unstable-btn {
+        min-height: 68px; font-size: 1.32rem;
+        background: linear-gradient(135deg, #ffa94d, #e8590c);
+        border-color: transparent; color: #ffffff;
+        box-shadow: 0 5px 0 #a61e00;
+      }
+      .end-card.compact .unstable-wrap { padding: 8px 10px; }
+      .end-card.compact .unstable-wrap .failed-list .chip { min-width: 42px; height: 42px; font-size: 1.12rem; }
+      .end-card.compact #retry-unstable-btn { min-height: 56px; font-size: 1.15rem; }
+      .chip.unstable { background: #fff3bf; border-color: #fab005; color: var(--ink); }
+      .chip.unstable .mark { color: #e67700; }
+      .unstable-note { margin: 7px 0 0; font-size: 0.98rem; font-weight: 700; color: var(--ink-2); }
+      .end-actions .wide { grid-column: 1 / -1; }
+      /* Many chips (failed + unstable): shrink so the card still fits one screen. */
+      .end-card.compact { gap: 5px; padding: 14px 18px; }
+      .end-card.compact .end-stars { font-size: 1.9rem; }
+      .end-card.compact .end-title { font-size: 2.2rem; }
+      .end-card.compact .failed-wrap { margin-top: 4px; }
+      .end-card.compact .failed-list .chip { min-width: 38px; height: 38px; font-size: 1.05rem; }
+      .end-card.compact .failed-list.many .chip { min-width: 32px; height: 32px; font-size: 0.9rem; }
+      .end-card.compact .end-actions button { min-height: 50px; }
+      .end-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 8px; }
+      .end-actions button {
+        min-height: 60px;
+        border-radius: 999px;
+        font-size: 1.2rem;
+        font-weight: 900;
+        border: 2.5px solid #b197fc;
+        color: var(--purple);
+        background: #f3f0ff;
+        box-shadow: 0 4px 0 rgba(90, 50, 20, 0.16);
+      }
+      .end-actions .primary {
+        background: linear-gradient(135deg, #ff8787, var(--coral) 60%, #d6336c);
+        border-color: transparent;
+        color: #fff;
+        box-shadow: 0 5px 0 #a61e4d;
+      }
+
+      /* ---------- pass celebration ---------- */
+      #screen-play { position: relative; }
+      #celebration {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        z-index: 5;
+      }
+      #celebration .piece {
+        position: absolute;
+        top: -8%;
+        font-weight: 900;
+        line-height: 1;
+        animation: confetti-fall 0.95s ease-in forwards;
+      }
+      @keyframes confetti-fall {
+        0% { transform: translateY(0) rotate(0deg) scale(0.6); opacity: 0; }
+        15% { opacity: 1; }
+        100% { transform: translateY(105vh) rotate(340deg) scale(1.15); opacity: 0.9; }
+      }
+
+      /* ---------- error overlay ---------- */
+      .error-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(10, 20, 17, 0.55);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        z-index: 20;
+      }
+      .error-box {
+        background: var(--panel);
+        border: 1.5px solid var(--amber);
+        border-radius: 16px;
+        max-width: 620px;
+        width: 100%;
+        max-height: 94dvh;
+        overflow: hidden;
+        padding: 18px 20px;
+        font-size: clamp(0.82rem, 2.3vh, 1rem);
+        line-height: 1.6;
+      }
+      .error-box b { color: var(--amber); }
+      .error-box .error-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+      .error-box .retry-btn {
+        flex: 1;
+        min-height: 52px;
+        padding: 0 22px;
+        border-radius: 12px;
+        background: var(--teal);
+        color: var(--teal-ink);
+        font-size: 1.08rem;
+        font-weight: 900;
+      }
+      .error-box .web-version-btn {
+        flex: 1 1 100%;
+        min-height: 58px;
+        padding: 0 22px;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #ff8787, var(--coral) 60%, #d6336c);
+        box-shadow: 0 4px 0 #a61e4d;
+        color: #ffffff;
+        font-size: 1.22rem;
+        font-weight: 900;
+        text-decoration: none;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .error-box .close-btn {
+        min-height: 52px;
+        padding: 0 22px;
+        border-radius: 12px;
+        border: 1.5px solid var(--line);
+        background: var(--panel-2);
+        font-size: 1.08rem;
+        font-weight: 700;
+      }
+      .error-box .diag { margin-top: 12px; font-size: 0.8rem; color: var(--ink-2); word-break: break-all; }
+
+      @media (max-width: 760px) {
+        .wrap { padding: calc(10px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))) calc(10px + env(safe-area-inset-left, 0px)); }
+        .screen { gap: 7px; }
+        .home-head h1 { font-size: 1.32rem; }
+        .home-head p { font-size: 0.86rem; }
+        .home-head { gap: 2px 12px; }
+        .home-head-right { width: 100%; flex-direction: row; align-items: center; justify-content: space-between; }
+        .install-hint { white-space: normal; }
+        #screen-home .top-settings { padding: 10px 12px; gap: 8px 12px; }
+        #screen-home .segmented button { min-height: 38px; font-size: 0.9rem; }
+        #screen-home .mic-btn-primary { min-height: 44px; }
+        .entry-cards { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; gap: 10px; }
+        .entry-card { padding: 14px 18px; border-radius: 24px; gap: 8px; }
+        .e-top { gap: 12px; }
+        .e-badge { width: 44px; height: 44px; font-size: 1.35rem; }
+        .entry-card .e-title { font-size: 1.62rem; }
+        .entry-card .e-desc { font-size: 0.9rem; }
+        .e-tags { gap: 6px; }
+        .e-tag { padding: 5px 11px; font-size: 0.9rem; }
+        .e-gates { gap: 7px; }
+        .e-gate { width: 40px; height: 48px; font-size: 1.05rem; border-width: 4px; }
+        .entry-card .e-meta { padding: 4px 13px; font-size: 0.92rem; }
+        .e-go { width: 38px; height: 38px; font-size: 1.2rem; }
+        .entry-card::after { font-size: 4.4rem; bottom: 52px; right: 14px; }
+        .evo-ball { --evo: 50px; }
+        .evo-slot { padding-right: 6px; }
+        .level-card { width: 88%; padding: 10px 14px; gap: 10px; }
+        .level-badge { width: 46px; height: 46px; font-size: 1.35rem; }
+        .level-info .l-title { font-size: 1.22rem; }
+        .level-info .l-desc { font-size: 0.88rem; }
+        .level-stars { display: none; }
+        .practice-map { grid-template-columns: 1fr; gap: 10px; }
+        .practice-map .level-card { width: auto; padding: 14px 18px; }
+        .practice-map .level-badge { width: 50px; height: 50px; font-size: 1.55rem; }
+        .practice-map .level-badge.pair { font-size: 1.15rem; }
+        .practice-map .level-info .l-title { font-size: 1.45rem; }
+        .practice-map .level-info .l-desc { font-size: 0.95rem; }
+        .play-body { flex-direction: column; gap: 7px; }
+        .play-main { gap: 7px; }
+        .range-chart { width: auto; padding: 7px 9px; gap: 4px; }
+        .range-chart .chart-title { font-size: 0.78rem; }
+        .chart-grid { flex: none; grid-template-rows: repeat(4, 27px); gap: 3px; }
+        .chart-grid.rows-5 { grid-template-rows: repeat(5, 23px); }
+        .chart-cell { font-size: 0.76rem; border-radius: 6px; border-width: 1.5px; }
+        .chart-cell.current { font-size: 0.98rem; }
+        .topbar { padding: 5px 5px 5px 10px; gap: 6px; }
+        .topbar .t-mode { font-size: 0.92rem; }
+        .topbar .t-progress { font-size: 0.72rem; }
+        .mic-btn-small { min-height: 42px; padding: 0 8px; font-size: 0.84rem; }
+        .chip { min-width: 31px; height: 34px; font-size: 0.92rem; border-radius: 8px; padding: 3px 4px; }
+        .back-btn { min-height: 38px; padding: 0 8px; font-size: 0.85rem; }
+        .dot { width: 12px; height: 12px; }
+        .dot.current { width: 16px; height: 16px; }
+        .big-note { font-size: clamp(68px, 13vh, 96px); }
+        .actual-name { font-size: 1.02rem; }
+        .heard-name { font-size: 0.9rem; }
+        .tuner { padding: 7px 12px 9px; }
+        .status { font-size: 1.02rem; min-height: 1.55em; }
+        .gauge { height: 44px; }
+        .gauge-labels { font-size: 0.85rem; padding-top: 3px; }
+        .beats-row { margin-top: 7px; gap: 10px; }
+        .ball-track { height: 62px; }
+        .gate { width: 38px; height: 48px; margin-left: -19px; border-width: 5px; bottom: 10px; }
+        .ball { --evo: 34px; width: 34px; height: 34px; margin-left: -17px; margin-top: -17px; }
+        .beats-label .beats-text { display: none; }
+        .actions { gap: 7px; }
+        .actions button { min-height: 52px; font-size: 0.96rem; }
+        .end-card { padding: 14px 16px; }
+        .end-sub { font-size: 1rem; }
+        .failed-list .chip { min-width: 46px; height: 46px; font-size: 1.15rem; }
+        .failed-list.many .chip { min-width: 34px; height: 34px; font-size: 0.92rem; }
+        .end-actions button { min-height: 54px; font-size: 1.08rem; }
+      }
+      @media (min-width: 761px) and (max-width: 900px) {
+        .entry-card { padding: 24px 24px; }
+        .e-badge { width: 58px; height: 58px; font-size: 1.7rem; }
+        .entry-card .e-title { font-size: 2.05rem; }
+        .entry-card .e-desc { font-size: 1rem; }
+        .e-tag { padding: 8px 14px; font-size: 1rem; }
+        .e-gates { gap: 9px; }
+        .e-gate { width: 48px; height: 60px; font-size: 1.2rem; }
+        .e-go { width: 46px; height: 46px; }
+      }
+      /* Settings: two aligned columns + full-width mic button (iPad portrait & phones) */
+      @media (max-width: 900px) {
+        .top-settings {
+          display: grid; grid-template-columns: 1.55fr 1fr;
+          gap: 10px 14px; padding: 12px 14px;
+        }
+        .ctl-group { flex-direction: column; align-items: stretch; gap: 5px; min-width: 0; position: relative; }
+        .ctl-label { display: block; font-size: 0.78rem; }
+        .segmented { width: 100%; }
+        .segmented button { flex: 1; min-width: 0; min-height: 42px; font-size: 0.94rem; padding: 0 4px; }
+        .segmented .sub { display: inline; font-size: 0.74rem; }
+        .a-display { position: absolute; right: 0; top: 0; min-width: 0; font-size: 0.84rem; }
+        .mic-btn-primary { grid-column: 1 / -1; margin-left: 0; width: 100%; min-height: 48px; font-size: 1.05rem; }
+        .mic-state { grid-column: 1 / -1; text-align: center; font-size: 0.82rem; }
+        .web-version-link { grid-column: 1 / -1; justify-self: center; margin-left: 0; }
+      }
+      /* Short screens (landscape phones, small windows): compact everything
+         so every screen still fits in one fixed page with no scrolling. */
+      @media (max-height: 620px) {
+        .wrap { padding-top: calc(8px + env(safe-area-inset-top, 0px)); padding-bottom: calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+        .screen { gap: 6px; }
+        .home-head h1 { font-size: 1.2rem; }
+        .home-head p { font-size: 0.85rem; }
+        .top-settings { padding: 8px 14px; gap: 5px 16px; }
+        .segmented button { min-height: 32px; font-size: 0.9rem; }
+        .mic-btn-primary { min-height: 36px; font-size: 0.96rem; }
+        .mic-state { font-size: 0.74rem; grid-column: 1; text-align: left; }
+        .web-version-link { grid-column: 2; justify-self: end; font-size: 0.78rem; }
+        .entry-card { padding: 12px 20px; gap: 6px; }
+        .e-badge { width: 40px; height: 40px; font-size: 1.25rem; }
+        .entry-card .e-title { font-size: 1.45rem; }
+        .entry-card .e-desc { font-size: 0.86rem; }
+        .e-tags { gap: 5px; }
+        .e-tag { padding: 4px 10px; font-size: 0.86rem; }
+        .e-gates { gap: 7px; }
+        .e-gate { width: 36px; height: 44px; font-size: 0.98rem; border-width: 4px; }
+        .entry-card .e-meta { padding: 3px 12px; font-size: 0.88rem; }
+        .e-go { width: 34px; height: 34px; font-size: 1.05rem; }
+        .entry-card::after { font-size: 3.8rem; bottom: 44px; }
+        .evo-ball { --evo: 46px; }
+        .evo-row .evo-ball { --evo: 56px; }
+        .level-card { padding: 8px 14px; }
+        .level-badge { width: 42px; height: 42px; font-size: 1.25rem; }
+        .level-info .l-title { font-size: 1.15rem; }
+        .level-info .l-desc { font-size: 0.88rem; }
+        .practice-map { grid-template-columns: 1fr 1fr; gap: 10px; }
+        .practice-map .level-card { padding: 10px 16px; }
+        .practice-map .level-badge { width: 44px; height: 44px; font-size: 1.4rem; }
+        .practice-map .level-badge.pair { font-size: 1.05rem; }
+        .practice-map .level-info .l-title { font-size: 1.3rem; }
+        .practice-map .level-info .l-desc { font-size: 0.9rem; }
+        .range-chart { width: 264px; padding: 8px; }
+        .chart-cell { font-size: 0.78rem; }
+        .topbar { padding: 4px 4px 4px 14px; }
+        .topbar .t-mode { font-size: 1.05rem; }
+        .mic-btn-small { min-height: 38px; }
+        .chip { min-width: 32px; height: 31px; font-size: 0.95rem; border-radius: 8px; }
+        .back-btn { min-height: 36px; }
+        .target { padding: 2px 10px; }
+        .target-caption { font-size: 0.76rem; }
+        .big-note { font-size: clamp(50px, 13vh, 84px); }
+        .actual-name { font-size: 0.98rem; min-height: 1.35em; }
+        .heard-name { font-size: 0.88rem; min-height: 1.3em; }
+        .tuner { padding: 6px 14px 8px; }
+        .status { font-size: 1rem; min-height: 1.45em; }
+        .gauge { height: 38px; }
+        .gauge-labels { font-size: 0.8rem; padding-top: 2px; }
+        .beats-row { margin-top: 6px; }
+        .ball-track { height: 54px; }
+        .gate { width: 34px; height: 42px; margin-left: -17px; border-width: 5px; bottom: 8px; }
+        .ball { --evo: 30px; width: 30px; height: 30px; margin-left: -15px; margin-top: -15px; }
+        .actions button { min-height: 46px; font-size: 1rem; }
+        .end-card { padding: 10px 16px; gap: 4px; }
+        .end-title { font-size: 2rem; }
+        .end-sub { font-size: 0.95rem; line-height: 1.5; }
+        .failed-wrap { margin-top: 4px; }
+        .failed-list .chip { min-width: 38px; height: 38px; font-size: 1rem; }
+        .failed-list.many .chip { min-width: 30px; height: 30px; font-size: 0.85rem; }
+        .end-actions button { min-height: 46px; font-size: 1.05rem; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .segmented button, .needle, .ball, .gate { transition: none; }
+        .dot.current, .chart-cell.current, .big-note.pop, .gate.pop, .ball.celebrate,
+        .end-stars .on, #celebration .piece, .map-decor .cloud, .map-decor .sparkle,
+        .scene-decor .cloud, .scene-decor .scene-note, .scene-decor .scene-star,
+        :is(.ball, .evo-ball) .eye, .evo-row .evo-ball, .evo-arrow { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <!-- ================= home ================= -->
+      <section class="screen" id="screen-home" aria-label="首頁">
+        <div class="home-head">
+          <h1><span class="note-a">♪</span> 薩克斯風音準遊戲 <span class="note-b">♫</span><span class="note-c">♪</span></h1>
+          <div class="home-head-right">
+            <div class="install-row">
+              <p>吹準，球穿過四個洞口</p>
+              <button class="install-btn" id="install-btn" hidden>＋ 加到桌面</button>
+            </div>
+            <p class="install-hint" id="install-hint" hidden>點「分享」→「加入主畫面」，就能像 App 一樣開</p>
+          </div>
+        </div>
+        <section class="panel top-settings" aria-label="設定">
+          <div class="ctl-group">
+            <span class="ctl-label">樂器</span>
+            <div class="segmented" role="group" aria-label="選擇樂器">
+              <button id="inst-alto" aria-pressed="true">中音 <span class="sub">1 = E♭</span></button>
+              <button id="inst-tenor" aria-pressed="false">次中音 <span class="sub">1 = B♭</span></button>
+            </div>
+          </div>
+          <div class="ctl-group">
+            <span class="ctl-label">標準音</span>
+            <div class="segmented" role="group" aria-label="選擇標準音">
+              <button id="a-440" aria-pressed="true">440</button>
+              <button id="a-442" aria-pressed="false">442</button>
+            </div>
+            <span class="a-display" id="a-display" aria-live="polite">A = 440 Hz</span>
+          </div>
+          <button class="mic-btn-primary mic-btn" id="mic-btn-home">開始測音準</button>
+          <p class="mic-state" id="mic-state"></p>
+          <a class="web-version-link" id="web-version-link" href="https://aitestfor0918.github.io/sax-pitch-game/" target="_blank" rel="noopener">麥克風被擋？開網頁版</a>
+        </section>
+        <nav class="entry-cards" aria-label="模式選擇">
+          <button class="entry-card practice" id="entry-practice">
+            <span class="e-top">
+              <span class="e-badge" aria-hidden="true">♫</span>
+              <span class="e-heading">
+                <span class="e-title">練習模式</span>
+                <span class="e-desc">全音域垂直練</span>
+              </span>
+            </span>
+            <span class="e-tags" aria-hidden="true">
+              <span class="e-tag"><span class="arr">↑</span>上行</span>
+              <span class="e-tag"><span class="arr">↓</span>下行</span>
+              <span class="e-tag"><span class="arr">↑↓</span>上下交替</span>
+              <span class="e-tag"><span class="arr">↓↑</span>下上交替</span>
+            </span>
+            <span class="e-bottom">
+              <span class="e-meta" id="practice-meta">四種各 33 音</span>
+              <span class="e-go" aria-hidden="true">→</span>
+            </span>
+          </button>
+          <button class="entry-card challenge" id="entry-challenge">
+            <span class="e-top">
+              <span class="e-badge" aria-hidden="true">★</span>
+              <span class="e-heading">
+                <span class="e-title">闖關模式</span>
+                <span class="e-desc">半音階一格一格爬</span>
+              </span>
+            </span>
+            <span class="e-gates" aria-hidden="true">
+              <span class="e-gate" style="--gate-c:#1971c2">1</span>
+              <span class="e-gate" style="--gate-c:#099268">2</span>
+              <span class="e-gate" style="--gate-c:#7048e8">3</span>
+              <span class="e-gate" style="--gate-c:#c2255c">4</span>
+              <span class="e-gate oni">鬼</span>
+            </span>
+            <span class="e-bottom">
+              <span class="e-meta" id="challenge-meta">第 1～4 關＋惡鬼模式</span>
+              <span class="e-go" aria-hidden="true">→</span>
+            </span>
+          </button>
+        </nav>
+      </section>
+
+      <!-- ================= practice direction select ================= -->
+      <section class="screen" id="screen-practice-select" aria-label="練習模式選擇" hidden>
+        <div class="panel topbar">
+          <button class="back-btn" id="back-practice-btn">← 返回</button>
+          <span class="t-mode">♫ 練習模式 ♫</span>
+          <span class="spacer"></span>
+          <button class="mic-btn-small mic-btn" id="mic-btn-practice-select">開始測音準</button>
+        </div>
+        <nav class="map practice-map" aria-label="練習方向">
+          <div class="map-decor" aria-hidden="true">
+            <span class="hill" style="width:300px;height:150px;left:-110px;bottom:-86px;background:rgba(32,201,151,0.20)"></span>
+            <span class="hill" style="width:340px;height:170px;right:-130px;bottom:-104px;background:rgba(151,117,250,0.20)"></span>
+            <span class="cloud" style="left:4%;top:4%"></span>
+            <span class="cloud" style="right:5%;top:42%;animation-delay:-2.5s"></span>
+            <span class="cloud" style="left:6%;top:76%;animation-delay:-4.5s"></span>
+            <span class="sparkle" style="left:88%;top:8%;color:#fab005;font-size:1.7rem">★</span>
+            <span class="sparkle" style="left:3%;top:38%;color:#9775fa;font-size:1.9rem;animation-delay:-0.6s">♪</span>
+            <span class="sparkle" style="left:90%;top:82%;color:#20c997;font-size:1.8rem;animation-delay:-1.1s">♫</span>
+          </div>
+          <button class="level-card" data-mode="practice">
+            <span class="level-badge">↑</span>
+            <span class="level-info">
+              <span class="l-title">垂直上行</span>
+              <span class="l-desc"><span class="jp-seq" data-offsets="0,12,24"></span> …</span>
+              <span class="l-meta" data-meta="共 33 音">共 33 音</span>
+            </span>
+            <span class="level-stars" aria-hidden="true">♪♫♪</span>
+          </button>
+          <button class="level-card" data-mode="practiceDown">
+            <span class="level-badge">↓</span>
+            <span class="level-info">
+              <span class="l-title">垂直下行</span>
+              <span class="l-desc"><span class="jp-seq" data-offsets="24,12,0"></span> …</span>
+              <span class="l-meta" data-meta="共 33 音">共 33 音</span>
+            </span>
+            <span class="level-stars" aria-hidden="true">♪♫♪</span>
+          </button>
+          <button class="level-card" data-mode="practiceUpDown">
+            <span class="level-badge pair">↑↓</span>
+            <span class="level-info">
+              <span class="l-title">上下交替</span>
+              <span class="l-desc"><span class="jp-seq" data-offsets="0,12,24"></span>、<span class="jp-seq" data-offsets="25,13,1"></span> …</span>
+              <span class="l-meta" data-meta="共 33 音">共 33 音</span>
+            </span>
+            <span class="level-stars" aria-hidden="true">♪♫♪</span>
+          </button>
+          <button class="level-card" data-mode="practiceDownUp">
+            <span class="level-badge pair">↓↑</span>
+            <span class="level-info">
+              <span class="l-title">下上交替</span>
+              <span class="l-desc"><span class="jp-seq" data-offsets="24,12,0"></span>、<span class="jp-seq" data-offsets="1,13,25"></span> …</span>
+              <span class="l-meta" data-meta="共 33 音">共 33 音</span>
+            </span>
+            <span class="level-stars" aria-hidden="true">♪♫♪</span>
+          </button>
+        </nav>
+      </section>
+
+      <!-- ================= level select ================= -->
+      <section class="screen" id="screen-select" aria-label="選關" hidden>
+        <div class="panel topbar">
+          <button class="back-btn" id="back-select-btn">← 返回</button>
+          <span class="t-mode">★ 闖關模式 ★</span>
+          <span class="spacer"></span>
+          <button class="mic-btn-small mic-btn" id="mic-btn-select">開始測音準</button>
+        </div>
+        <nav class="map" aria-label="關卡地圖">
+          <svg class="map-path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M22,9 C78,15 78,25 78,29 C22,35 22,45 22,49 C78,55 78,65 78,69 C22,75 22,85 22,91" fill="none" stroke="#f3c48f" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.1 7" vector-effect="non-scaling-stroke"></path>
+          </svg>
+          <div class="map-decor" aria-hidden="true">
+            <span class="hill" style="width:300px;height:150px;left:-110px;bottom:-86px;background:rgba(32,201,151,0.20)"></span>
+            <span class="hill" style="width:340px;height:170px;right:-130px;bottom:-104px;background:rgba(151,117,250,0.20)"></span>
+            <span class="cloud" style="left:4%;top:2%"></span>
+            <span class="cloud" style="right:5%;top:30%;animation-delay:-2.5s"></span>
+            <span class="cloud" style="left:6%;top:58%;animation-delay:-4.5s"></span>
+            <span class="sparkle" style="left:88%;top:6%;color:#fab005;font-size:1.7rem">★</span>
+            <span class="sparkle" style="left:3%;top:26%;color:#9775fa;font-size:1.9rem;animation-delay:-0.6s">♪</span>
+            <span class="sparkle" style="left:92%;top:52%;color:#20c997;font-size:1.8rem;animation-delay:-1.1s">♫</span>
+            <span class="sparkle" style="left:5%;top:80%;color:#f783ac;font-size:1.6rem;animation-delay:-0.3s">★</span>
+            <span class="sparkle" style="left:86%;top:84%;color:#339af0;font-size:1.9rem;animation-delay:-1.5s">♪</span>
+          </div>
+          <button class="level-card" data-mode="level1">
+            <span class="level-badge">1</span>
+            <span class="level-info">
+              <span class="l-title">第 1 關</span>
+              <span class="l-desc"><span class="jp-seq" data-offsets="0,12,0"></span></span>
+              <span class="l-meta" data-meta="共 25 音">共 25 音</span>
+            </span>
+            <span class="evo-slot" data-evo="level1" aria-hidden="true"></span>
+          </button>
+          <button class="level-card" data-mode="level2">
+            <span class="level-badge">2</span>
+            <span class="level-info">
+              <span class="l-title">第 2 關</span>
+              <span class="l-desc"><span class="jp-seq" data-offsets="12,24,12"></span></span>
+              <span class="l-meta" data-meta="共 25 音">共 25 音</span>
+            </span>
+            <span class="evo-slot" data-evo="level2" aria-hidden="true"></span>
+          </button>
+          <button class="level-card" data-mode="level3">
+            <span class="level-badge">3</span>
+            <span class="level-info">
+              <span class="l-title">第 3 關</span>
+              <span class="l-desc"><span class="jp-seq" data-offsets="24,30"></span> 接 <span class="jp-seq" data-offsets="-1,-2,-1"></span></span>
+              <span class="l-meta" data-meta="共 10 音">共 10 音</span>
+            </span>
+            <span class="evo-slot" data-evo="level3" aria-hidden="true"></span>
+          </button>
+          <button class="level-card" data-mode="level4">
+            <span class="level-badge">4</span>
+            <span class="level-info">
+              <span class="l-title">第 4 關 <span class="hell-tag">地獄模式 ★</span></span>
+              <span class="l-desc">超高音 <span class="jp-seq" data-offsets="24,39"></span></span>
+              <span class="l-meta" data-meta="共 16 音">共 16 音</span>
+            </span>
+            <span class="evo-slot" data-evo="level4" aria-hidden="true"></span>
+          </button>
+          <button class="level-card" data-mode="oni">
+            <span class="level-badge">鬼</span>
+            <span class="level-info">
+              <span class="l-title">惡鬼模式 <span class="hell-tag">全音域垂直 ★</span></span>
+              <span class="l-desc"><span class="jp-seq" data-offsets="0,12,24,36"></span> …</span>
+              <span class="l-meta" data-meta="共 42 音">共 42 音</span>
+            </span>
+            <span class="evo-slot" data-evo="oni" aria-hidden="true"></span>
+          </button>
+        </nav>
+      </section>
+
+      <!-- ================= play ================= -->
+      <section class="screen" id="screen-play" aria-label="測音準" data-theme="practice" hidden>
+        <div id="celebration" aria-hidden="true"></div>
+        <div class="panel topbar">
+          <button class="back-btn" id="back-btn">← 返回</button>
+          <span class="t-mode" id="play-mode-name">練習模式</span>
+          <span class="t-progress" id="play-progress">第 1 / 33 音</span>
+          <span class="spacer"></span>
+          <button class="mic-btn-small mic-btn" id="mic-btn-play">開始測音準</button>
+        </div>
+        <div class="progress-dots" id="progress-dots" aria-label="整串進度"></div>
+        <div class="play-body">
+          <aside class="panel range-chart" id="range-chart" aria-label="全音域圖表">
+            <div class="chart-title" id="chart-title">全音域</div>
+            <div class="chart-grid" id="chart-grid"></div>
+          </aside>
+          <div class="play-main">
+            <section class="panel target" aria-label="目標音">
+              <div class="scene-decor" aria-hidden="true">
+                <span class="cloud" style="left:4%;top:9%"></span>
+                <span class="cloud" style="right:5%;top:16%;animation-delay:-3s"></span>
+                <span class="hill h1"></span>
+                <span class="hill h2"></span>
+                <span class="scene-note" style="left:7%;bottom:16%;font-size:2rem">♪</span>
+                <span class="scene-note" style="right:8%;bottom:22%;font-size:1.7rem;animation-delay:-0.8s">♫</span>
+                <span class="scene-star" style="left:16%;top:12%;font-size:1.3rem">★</span>
+                <span class="scene-star" style="right:17%;top:8%;font-size:1.05rem;animation-delay:-0.5s">★</span>
+              </div>
+              <div class="target-caption">目標音</div>
+              <div class="big-note" id="big-note"></div>
+              <div class="actual-name" id="actual-name"></div>
+              <div class="heard-name" id="heard-name"></div>
+            </section>
+            <section class="panel ball-panel" aria-label="四拍進度">
+              <div class="beats-row">
+                <div class="beats-label">
+                  <span class="beats-text">球穿過<br>四個洞口</span>
+                </div>
+                <div class="ball-track" id="ball-track" aria-label="四拍進度：球穿過四個洞口">
+                  <div class="ball" id="ball"><span class="ball-face" id="ball-face"><span class="equip cape"></span><span class="equip backpack"></span><span class="equip cap"></span><span class="equip headband"></span><span class="equip goggles"><i></i><i></i></span><span class="equip helmet"></span><span class="equip horn left"></span><span class="equip horn right"></span><span class="eye left"></span><span class="eye right"></span><span class="cheek left"></span><span class="cheek right"></span><span class="smile"></span><span class="equip armor"></span><span class="equip shield">★</span><span class="equip sword"></span></span></div>
+                </div>
+              </div>
+            </section>
+            <section class="panel tuner" aria-label="音準針">
+              <div class="status dim" id="status" aria-live="polite">按「開始測音準」吹目標音</div>
+              <div class="gauge" id="gauge" aria-hidden="true">
+                <div class="tick" style="left: 17%"></div>
+                <div class="tick" style="left: 34%"></div>
+                <div class="tick center" style="left: 50%"></div>
+                <div class="tick" style="left: 66%"></div>
+                <div class="tick" style="left: 83%"></div>
+                <div class="zone-label" style="left: 50%">±10 音分</div>
+                <div class="needle-wrap" id="needle-wrap" style="opacity: 0">
+                  <div class="needle" id="needle"></div>
+                </div>
+              </div>
+              <div class="gauge-labels" aria-hidden="true">
+                <span>◀ 偏低</span>
+                <span class="mid">準</span>
+                <span>偏高 ▶</span>
+              </div>
+            </section>
+            <section class="actions" aria-label="操作">
+              <button id="redo-btn">重來這一音</button>
+              <button class="skip-btn" id="skip-btn">跳過（未通過）</button>
+            </section>
+          </div>
+        </div>
+        <div class="end-overlay" id="end-overlay" hidden>
+          <section class="end-card" id="end-card" aria-label="結束畫面">
+            <div class="end-stars" id="end-stars" aria-hidden="true"></div>
+            <div class="end-title" id="end-title">通關！</div>
+            <div class="end-mode-line"><span id="end-mode-name">練習模式</span> · <span id="end-progress"></span></div>
+            <p class="end-sub" id="end-sub"></p>
+            <div class="evo-preview" id="evo-preview" hidden>
+              <div class="evo-row">
+                <span class="evo-current" id="evo-current"></span>
+                <span class="evo-arrow" id="evo-arrow" aria-hidden="true">➜</span>
+                <span class="evo-next" id="evo-next"></span>
+              </div>
+              <p class="evo-text" id="evo-text"></p>
+            </div>
+            <div class="failed-wrap unstable-wrap" id="unstable-wrap" hidden>
+              <div class="failed-label unstable-label" id="unstable-label">⚠ 這幾個音有點飄，多練幾次</div>
+              <div class="failed-list" id="unstable-list"></div>
+              <p class="unstable-note" id="unstable-note"></p>
+            </div>
+            <div class="failed-wrap" id="failed-wrap" hidden>
+              <div class="failed-label">跳過未通過的音</div>
+              <div class="failed-list" id="failed-list"></div>
+            </div>
+            <section class="end-actions" aria-label="結束操作">
+              <button class="primary wide" id="retry-unstable-btn" hidden>再練這幾個音</button>
+              <button class="primary wide" id="next-level-btn" hidden>下一關 →</button>
+              <button class="primary" id="replay-btn">再玩一次</button>
+              <button id="end-home-btn">回首頁</button>
+            </section>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <!-- microphone error overlay -->
+    <div class="error-overlay" id="error-overlay" hidden>
+      <div class="error-box" role="alert">
+        <div id="error-text"></div>
+        <div class="error-actions">
+          <a class="web-version-btn" id="web-version-btn" href="https://aitestfor0918.github.io/sax-pitch-game/" target="_blank" rel="noopener" hidden>開網頁版玩 →</a>
+          <button class="retry-btn" id="retry-btn" type="button">重新開啟麥克風</button>
+          <button class="close-btn" id="error-close-btn" type="button">關閉</button>
+        </div>
+        <div class="diag" id="error-diag"></div>
+      </div>
+    </div>
+    <script>
+      "use strict";
+
+      /* ================= note data =================
+         Offsets are semitones from tonic 1.
+         Alto tonic 1 = Eb3 (MIDI 51), low #6 = Db3, double-dot #4 = A5.
+         Tenor tonic 1 = Bb2 (MIDI 46), low #6 = Ab2, double-dot #4 = E5.
+         Level 4 reaches triple-dot #2 (offset +39): alto Gb6, tenor Db6. */
+      var REM_MAP = [
+        [1, false], [1, true], [2, false], [2, true], [3, false], [4, false],
+        [4, true], [5, false], [5, true], [6, false], [6, true], [7, false],
+      ];
+      function noteFromOffset(offset) {
+        var octave = Math.floor(offset / 12); // -1 low dot, 0 plain, 1/2/3 dots above
+        var rem = offset - octave * 12;
+        return { degree: REM_MAP[rem][0], sharp: REM_MAP[rem][1], octave: octave, offset: offset };
+      }
+
+      /* Practice (vertical, 33 notes):
+         1,1.,1.. #1,#1.,#1.. 2,2.,2.. #2,#2.,#2.. 3,3.,3.. 4,4.,4..
+         #4,#4.,#4.. 5,5. #5,#5. 6,6. low#6,#6,#6. low7,7,7. */
+      var PRACTICE_OFFSETS = [
+        0, 12, 24, 1, 13, 25, 2, 14, 26, 3, 15, 27, 4, 16, 28,
+        5, 17, 29, 6, 18, 30, 7, 19, 8, 20, 9, 21, -2, 10, 22, -1, 11, 23,
+      ];
+      /* Practice down (vertical, 33 notes): same groups in the same
+         order, each group high to low:
+         1..,1.,1 #1..,1.,1 ... 5.,5 #5.,#5 6.,6 #6.,#6,low#6 7.,7,low7 */
+      var PRACTICE_DOWN_OFFSETS = [
+        24, 12, 0, 25, 13, 1, 26, 14, 2, 27, 15, 3, 28, 16, 4,
+        29, 17, 5, 30, 18, 6, 19, 7, 20, 8, 21, 9, 22, 10, -2, 23, 11, -1,
+      ];
+      /* Practice alternating (33 notes): groups in the same fixed order
+         (1, #1, 2, #2, 3, 4, #4, 5, #5, 6, #6, 7), direction flips
+         every group. Up-down starts up: 1,1.,1.. then #1..,#1.,#1 ...
+         Down-up starts down: 1..,1.,1 then #1,#1.,#1.. ... */
+      var PRACTICE_UP_DOWN_OFFSETS = [
+        0, 12, 24, 25, 13, 1, 2, 14, 26, 27, 15, 3, 4, 16, 28,
+        29, 17, 5, 6, 18, 30, 19, 7, 8, 20, 21, 9, -2, 10, 22, 23, 11, -1,
+      ];
+      var PRACTICE_DOWN_UP_OFFSETS = [
+        24, 12, 0, 1, 13, 25, 26, 14, 2, 3, 15, 27, 28, 16, 4,
+        5, 17, 29, 30, 18, 6, 7, 19, 20, 8, 9, 21, 22, 10, -2, -1, 11, 23,
+      ];
+      function upDownOffsets(low, high) {
+        var arr = [];
+        for (var o = low; o <= high; o++) arr.push(o);
+        for (var d = high - 1; d >= low; d--) arr.push(d); // turning note not repeated
+        return arr;
+      }
+      function rangeOffsets(low, high) {
+        var arr = [];
+        for (var o = low; o <= high; o++) arr.push(o);
+        return arr;
+      }
+      /* Oni mode (vertical, including altissimo): every chromatic pitch
+         from low #6 (offset -2) to triple-dot #2 (offset +39), grouped
+         vertically from the 1 group: 1,1.,1..,1... #1... 2... #2...
+         3,3.,3.. 4.. #4.. 5.. #5.. 6.. low#6,#6,#6.,#6.. low7,7,7.,7..
+         That is 42 distinct pitches (-2..+39). */
+      var ONI_OFFSETS = [
+        0, 12, 24, 36, 1, 13, 25, 37, 2, 14, 26, 38, 3, 15, 27, 39,
+        4, 16, 28, 5, 17, 29, 6, 18, 30, 7, 19, 31, 8, 20, 32, 9, 21, 33,
+        -2, 10, 22, 34, -1, 11, 23, 35,
+      ];
+      var MODES = {
+        practice: { name: "垂直上行", offsets: PRACTICE_OFFSETS },
+        practiceDown: { name: "垂直下行", offsets: PRACTICE_DOWN_OFFSETS },
+        practiceUpDown: { name: "上下交替", offsets: PRACTICE_UP_DOWN_OFFSETS },
+        practiceDownUp: { name: "下上交替", offsets: PRACTICE_DOWN_UP_OFFSETS },
+        level1: { name: "第 1 關", offsets: upDownOffsets(0, 12) },   // 1 -> 1. -> 1, 25 notes
+        level2: { name: "第 2 關", offsets: upDownOffsets(12, 24) },  // 1. -> 1.. -> 1., 25 notes
+        level3: { name: "第 3 關", offsets: rangeOffsets(24, 30).concat([-1, -2, -1]) }, // 10 notes
+        level4: { name: "第 4 關 · 地獄模式", offsets: rangeOffsets(24, 39) }, // 1.. -> triple #2, 16 notes
+        oni: { name: "惡鬼模式", offsets: ONI_OFFSETS }, // vertical full range + altissimo, 42 notes
+      };
+      // Clearing a level offers the next one; oni mode is the last.
+      var NEXT_LEVEL = { level1: "level2", level2: "level3", level3: "level4", level4: "oni" };
+      function isPracticeMode(modeId) {
+        return modeId === "practice" || modeId === "practiceDown" ||
+          modeId === "practiceUpDown" || modeId === "practiceDownUp";
+      }
+
+      var INSTRUMENTS = {
+        alto: { label: "中音", tonicMidi: 51, minFreq: 115, maxFreq: 1650 },
+        tenor: { label: "次中音", tonicMidi: 46, minFreq: 88, maxFreq: 1250 },
+      };
+      // Flat-first pitch-class spelling
+      var PITCH_CLASSES = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
+      function midiName(midi) {
+        var m = Math.round(midi);
+        return PITCH_CLASSES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+      }
+      function jianpuHTML(note) {
+        var dots = "";
+        var count = Math.abs(note.octave);
+        if (count > 0) {
+          var cls = note.octave > 0 ? "dots above" : "dots below";
+          dots = '<span class="' + cls + '">' + "<i></i>".repeat(count) + "</span>";
+        }
+        return (
+          '<span class="jp">' +
+          (note.sharp ? '<span class="sharp">#</span>' : "") +
+          '<span class="digit">' + note.degree + dots + "</span></span>"
+        );
+      }
+      function jianpuText(note) {
+        var s = (note.sharp ? "#" : "") + note.degree;
+        if (note.octave === -1) s += "（低音）";
+        if (note.octave === 1) s += "（一點）";
+        if (note.octave === 2) s += "（兩點）";
+        if (note.octave === 3) s += "（三點）";
+        return s;
+      }
+
+      /* ================= settings (remembered on this device) ================= */
+      var SETTINGS_KEY = "sax-intonation-settings";
+      function loadSettings() {
+        try {
+          var raw = window.localStorage.getItem(SETTINGS_KEY);
+          if (!raw) return null;
+          var s = JSON.parse(raw);
+          return {
+            instrument: s.instrument === "tenor" ? "tenor" : "alto",
+            aRef: s.aRef === 442 ? 442 : 440,
+          };
+        } catch (e) {
+          return null; // localStorage may be unavailable (e.g. some file:// setups); defaults apply
+        }
+      }
+      function saveSettings() {
+        try {
+          window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+            instrument: state.instrument,
+            aRef: state.aRef,
+          }));
+        } catch (e) { /* settings simply will not be remembered */ }
+      }
+
+      /* ================= state ================= */
+      var saved = loadSettings();
+      var state = {
+        instrument: saved ? saved.instrument : "alto",
+        aRef: saved ? saved.aRef : 440,
+        screen: "home", // home | select | play
+        listening: false,
+        session: null, // {modeId, offsets, pos, results[], accumulated, instrument, aRef, finished}
+        transitioning: false,
+        transitionTimer: 0,
+      };
+      var PASS_BEATS = 4; // speed 60: 1 second in tune per gate, 4 gates = 4 seconds within +-10 cents
+
+      function currentOffset() {
+        return state.session ? state.session.offsets[state.session.pos] : 0;
+      }
+      function targetMidi() {
+        return INSTRUMENTS[state.instrument].tonicMidi + currentOffset();
+      }
+      function targetFreq() {
+        return state.aRef * Math.pow(2, (targetMidi() - 69) / 12);
+      }
+
+      /* ================= DOM ================= */
+      var $ = function (id) { return document.getElementById(id); };
+      var els = {
+        screens: { home: $("screen-home"), practiceSelect: $("screen-practice-select"), select: $("screen-select"), play: $("screen-play") },
+        aDisplay: $("a-display"),
+        micState: $("mic-state"),
+        playModeName: $("play-mode-name"),
+        playProgress: $("play-progress"),
+        progressDots: $("progress-dots"),
+        rangeChart: $("range-chart"),
+        chartGrid: $("chart-grid"),
+        chartTitle: $("chart-title"),
+        bigNote: $("big-note"),
+        actualName: $("actual-name"),
+        heardName: $("heard-name"),
+        status: $("status"),
+        needleWrap: $("needle-wrap"),
+        needle: $("needle"),
+        ballTrack: $("ball-track"),
+        ball: $("ball"),
+        ballFace: $("ball-face"),
+        celebration: $("celebration"),
+        redoBtn: $("redo-btn"),
+        skipBtn: $("skip-btn"),
+        backBtn: $("back-btn"),
+        backSelectBtn: $("back-select-btn"),
+        backPracticeBtn: $("back-practice-btn"),
+        entryPractice: $("entry-practice"),
+        entryChallenge: $("entry-challenge"),
+        practiceMeta: $("practice-meta"),
+        challengeMeta: $("challenge-meta"),
+        endOverlay: $("end-overlay"),
+        endCard: $("end-card"),
+        endModeName: $("end-mode-name"),
+        endProgress: $("end-progress"),
+        endStars: $("end-stars"),
+        endTitle: $("end-title"),
+        endSub: $("end-sub"),
+        failedWrap: $("failed-wrap"),
+        failedList: $("failed-list"),
+        unstableWrap: $("unstable-wrap"),
+        unstableLabel: $("unstable-label"),
+        unstableList: $("unstable-list"),
+        unstableNote: $("unstable-note"),
+        retryUnstableBtn: $("retry-unstable-btn"),
+        evoPreview: $("evo-preview"),
+        evoCurrent: $("evo-current"),
+        evoArrow: $("evo-arrow"),
+        evoNext: $("evo-next"),
+        evoText: $("evo-text"),
+        nextLevelBtn: $("next-level-btn"),
+        replayBtn: $("replay-btn"),
+        endHomeBtn: $("end-home-btn"),
+        errorOverlay: $("error-overlay"),
+        errorText: $("error-text"),
+        errorDiag: $("error-diag"),
+        retryBtn: $("retry-btn"),
+        webVersionLink: $("web-version-link"),
+        webVersionBtn: $("web-version-btn"),
+        errorCloseBtn: $("error-close-btn"),
+      };
+      var micBtns = Array.prototype.slice.call(document.querySelectorAll(".mic-btn"));
+      var levelCards = Array.prototype.slice.call(document.querySelectorAll(".level-card"));
+
+      var GATE_COLORS = [
+        ["#339af0", "#d0ebff"], ["#20c997", "#c3fae8"],
+        ["#9775fa", "#e5dbff"], ["#fd7e14", "#ffe8cc"],
+      ];
+      var gateEls = [];
+      for (var b = 0; b < PASS_BEATS; b++) {
+        var gateEl = document.createElement("div");
+        gateEl.className = "gate";
+        gateEl.style.left = 22 + b * 22 + "%";
+        gateEl.style.setProperty("--gate-color", GATE_COLORS[b][0]);
+        gateEl.style.setProperty("--gate-soft", GATE_COLORS[b][1]);
+        els.ballTrack.appendChild(gateEl);
+        gateEls.push(gateEl);
+      }
+      var prevLitGates = 0;
+
+      /* Full-range chart (practice and oni): 12 chromatic columns
+         (1,#1,2,#2,3,4,#4,5,#5,6,#6,7), rows top to bottom:
+         low octave (only #6,7), plain, one dot, two dots, and for oni
+         a fifth triple-dot row (only 1... to #2...). */
+      var chartCells = {}; // offset -> cell element
+      var chartMode = null;
+      function buildChart(modeId) {
+        if (chartMode === modeId) return;
+        chartMode = modeId;
+        chartCells = {};
+        els.chartGrid.innerHTML = "";
+        // Oni adds the triple-dot row (only 1... to #2...) and fills the
+        // two-dot row out to 7..; practice keeps its original four rows.
+        var octaves = modeId === "oni" ? [-1, 0, 1, 2, 3] : [-1, 0, 1, 2];
+        var validOffsets = modeId === "oni" ? ONI_OFFSETS : PRACTICE_OFFSETS;
+        els.chartGrid.className = "chart-grid" + (octaves.length === 5 ? " rows-5" : "");
+        els.chartTitle.textContent = modeId === "oni" ? "全音域＋超高音" : "全音域";
+        octaves.forEach(function (octave) {
+          for (var rem = 0; rem < 12; rem++) {
+            var offset = octave * 12 + rem;
+            var cell = document.createElement("span");
+            var valid = validOffsets.indexOf(offset) !== -1;
+            cell.className = "chart-cell" + (valid ? "" : " blank");
+            if (valid) {
+              cell.innerHTML = jianpuHTML(noteFromOffset(offset));
+              cell.setAttribute("aria-label", jianpuText(noteFromOffset(offset)));
+              if (octave === 3) cell.style.paddingTop = "0.62em"; // room for three dots
+              chartCells[offset] = cell;
+            }
+            els.chartGrid.appendChild(cell);
+          }
+        });
+      }
+      buildChart("practice");
+      function renderChart() {
+        var s = state.session;
+        if (!s || (!isPracticeMode(s.modeId) && s.modeId !== "oni")) return;
+        var resultByOffset = {};
+        s.offsets.forEach(function (offset, i) { resultByOffset[offset] = s.results[i]; });
+        Object.keys(chartCells).forEach(function (key) {
+          var offset = parseInt(key, 10);
+          var cell = chartCells[key];
+          var cls = "chart-cell";
+          if (s.isRetry && s.offsets.indexOf(offset) === -1) cls += " dimmed";
+          if (offset === s.offsets[s.pos] && !s.finished) cls += " current";
+          else if (resultByOffset[offset] === "passed") cls += " passed";
+          else if (resultByOffset[offset] === "skipped") cls += " skipped";
+          cell.className = cls;
+        });
+      }
+
+      // Render the little jianpu sequences on the home mode cards.
+      Array.prototype.forEach.call(document.querySelectorAll(".jp-seq"), function (el) {
+        var offsets = el.getAttribute("data-offsets").split(",").map(function (s) { return parseInt(s, 10); });
+        el.innerHTML = offsets.map(function (o) { return jianpuHTML(noteFromOffset(o)); }).join(" → ");
+      });
+
+      /* Evolving ball markup: same face, equipment per stage. */
+      var EQUIP_HTML =
+        '<span class="equip cape"></span><span class="equip backpack"></span>' +
+        '<span class="equip cap"></span><span class="equip headband"></span>' +
+        '<span class="equip goggles"><i></i><i></i></span>' +
+        '<span class="equip helmet"></span>' +
+        '<span class="equip horn left"></span><span class="equip horn right"></span>' +
+        '<span class="eye left"></span><span class="eye right"></span>' +
+        '<span class="cheek left"></span><span class="cheek right"></span>' +
+        '<span class="smile"></span><span class="equip armor"></span>' +
+        '<span class="equip shield">★</span><span class="equip sword"></span>';
+      function evoBallHTML(stage) {
+        return '<span class="evo-ball stage-' + stage + '"><span class="ball-face">' +
+          EQUIP_HTML + "</span></span>";
+      }
+      Array.prototype.forEach.call(document.querySelectorAll(".evo-slot"), function (el) {
+        el.innerHTML = evoBallHTML(el.getAttribute("data-evo"));
+      });
+
+      function setStatus(text, cls) {
+        els.status.textContent = text;
+        els.status.className = "status" + (cls ? " " + cls : "");
+      }
+      function setHeard(text) {
+        if (els.heardName.textContent !== text) els.heardName.textContent = text;
+      }
+
+      function syncMicButtons() {
+        micBtns.forEach(function (btn) {
+          btn.textContent = state.listening ? "停止麥克風" : "開始測音準";
+          btn.classList.toggle("listening", state.listening);
+          btn.disabled = false;
+        });
+      }
+
+      function showScreen(name) {
+        state.screen = name;
+        Object.keys(els.screens).forEach(function (key) {
+          els.screens[key].hidden = key !== name;
+        });
+        if (name !== "play") els.needleWrap.style.opacity = "0";
+        if (name === "home") renderHome();
+        if (name === "select" || name === "practiceSelect") renderSelect();
+        syncMicButtons();
+      }
+
+      /* ================= home rendering ================= */
+      function setPressed(idOn, idOff) {
+        $(idOn).setAttribute("aria-pressed", "true");
+        $(idOff).setAttribute("aria-pressed", "false");
+      }
+      function renderHome() {
+        setPressed(state.instrument === "alto" ? "inst-alto" : "inst-tenor",
+                   state.instrument === "alto" ? "inst-tenor" : "inst-alto");
+        setPressed(state.aRef === 440 ? "a-440" : "a-442",
+                   state.aRef === 440 ? "a-442" : "a-440");
+        els.aDisplay.textContent = "A = " + state.aRef + " Hz";
+        var s = state.session;
+        var inPractice = s && !s.finished && isPracticeMode(s.modeId);
+        els.practiceMeta.textContent = inPractice
+          ? (s.isRetry ? "再練不穩的音進行中 · 第 " : MODES[s.modeId].name + "進行中 · 第 ") +
+            (s.pos + 1) + " / " + s.offsets.length + " 音"
+          : "四種各 33 音";
+        els.practiceMeta.classList.toggle("resume", !!inPractice);
+        var inLevel = s && !s.finished && !isPracticeMode(s.modeId);
+        els.challengeMeta.textContent = inLevel
+          ? MODES[s.modeId].name + "進行中 · 第 " + (s.pos + 1) + " / " + s.offsets.length + " 音"
+          : "第 1～4 關＋惡鬼模式";
+        els.challengeMeta.classList.toggle("resume", !!inLevel);
+        updateMicState();
+        syncMicButtons();
+      }
+      function renderSelect() {
+        var s = state.session;
+        levelCards.forEach(function (card) {
+          var meta = card.querySelector(".l-meta");
+          if (s && !s.finished && s.modeId === card.getAttribute("data-mode")) {
+            meta.textContent = "進行中 · 第 " + (s.pos + 1) + " / " + s.offsets.length + " 音";
+            meta.classList.add("resume");
+          } else {
+            meta.textContent = meta.getAttribute("data-meta");
+            meta.classList.remove("resume");
+          }
+        });
+        syncMicButtons();
+      }
+
+      /* Changing instrument or reference pitch starts records over,
+         so any in-progress run is discarded. */
+      function discardSessionIfSettingsChanged() {
+        var s = state.session;
+        if (s && (s.instrument !== state.instrument || s.aRef !== state.aRef)) {
+          state.session = null;
+        }
+      }
+      function setInstrument(inst) {
+        if (state.instrument === inst) return;
+        state.instrument = inst;
+        discardSessionIfSettingsChanged();
+        saveSettings();
+        renderHome();
+      }
+      function setARef(a) {
+        if (state.aRef === a) return;
+        state.aRef = a;
+        discardSessionIfSettingsChanged();
+        saveSettings();
+        renderHome();
+      }
+      $("inst-alto").addEventListener("click", function () { setInstrument("alto"); });
+      $("inst-tenor").addEventListener("click", function () { setInstrument("tenor"); });
+      $("a-440").addEventListener("click", function () { setARef(440); });
+      $("a-442").addEventListener("click", function () { setARef(442); });
+
+      /* ================= pitch stability =================
+         While a note is being played, track how much the pitch
+         wanders after it first lands in tune: share of time inside
+         +-10 cents, spread of the cents values, and how often it
+         slips out. A note can pass (4 seconds accumulated in tune)
+         yet still be wobbly; those are listed at the end of
+         practice so the player can choose to practise them again. */
+      function createNoteStats() {
+        return { started: false, frames: 0, inFrames: 0, excursions: 0, wasIn: false, samples: [] };
+      }
+      function recordNoteCents(stats, cents) {
+        if (!stats) return;
+        var inTune = Math.abs(cents) <= 10;
+        if (!stats.started) {
+          if (!inTune) return; // finding the pitch at the start is not counted
+          stats.started = true;
+          stats.wasIn = true;
+        }
+        if (stats.wasIn && !inTune) stats.excursions += 1;
+        stats.wasIn = inTune;
+        stats.frames += 1;
+        if (inTune) stats.inFrames += 1;
+        if (stats.samples.length < 900) stats.samples.push(cents);
+      }
+      function isUnstableStats(stats) {
+        if (!stats || stats.frames < 20) return false;
+        var inRatio = stats.inFrames / stats.frames;
+        var sorted = stats.samples.slice().sort(function (a, b) { return a - b; });
+        var mean = 0;
+        sorted.forEach(function (v) { mean += v; });
+        mean /= sorted.length;
+        var variance = 0;
+        sorted.forEach(function (v) { variance += (v - mean) * (v - mean); });
+        var sd = Math.sqrt(variance / sorted.length);
+        var p10 = sorted[Math.floor(sorted.length * 0.1)];
+        var p90 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9))];
+        return inRatio < 0.82 || sd > 7 || (p90 - p10) > 14 || stats.excursions >= 4;
+      }
+
+      /* ================= session flow ================= */
+      function newSession(modeId, offsets, isRetry) {
+        var list = offsets || MODES[modeId].offsets;
+        return {
+          modeId: modeId,
+          offsets: list,
+          isRetry: !!isRetry,
+          pos: 0,
+          results: list.map(function () { return null; }),
+          unstableFlags: list.map(function () { return false; }),
+          stats: list.map(function () { return createNoteStats(); }),
+          accumulated: 0,
+          instrument: state.instrument,
+          aRef: state.aRef,
+          finished: false,
+        };
+      }
+      function sessionName(s) {
+        return s.isRetry ? "再練不穩的音" : MODES[s.modeId].name;
+      }
+      function startMode(modeId, opts) {
+        opts = opts || {};
+        var s = state.session;
+        var resumable = !opts.forceNew && s && !s.finished && s.modeId === modeId &&
+          s.instrument === state.instrument && s.aRef === state.aRef;
+        if (!resumable) state.session = newSession(modeId, opts.offsets, opts.isRetry);
+        state.transitioning = false;
+        els.endOverlay.hidden = true;
+        els.screens.play.setAttribute("data-theme", modeId);
+        els.ball.className = "ball stage-" + modeId;
+        resetNeedleToCenter();
+        var hasChart = isPracticeMode(modeId) || modeId === "oni";
+        if (hasChart) buildChart(modeId);
+        els.rangeChart.hidden = !hasChart;
+        els.progressDots.hidden = hasChart;
+        showScreen("play");
+        renderPlay();
+        setStatus(state.listening ? "等待吹奏…" : "按「開始測音準」吹目標音", "dim");
+        setHeard("");
+      }
+      levelCards.forEach(function (card) {
+        card.addEventListener("click", function () { startMode(card.getAttribute("data-mode")); });
+      });
+      els.entryPractice.addEventListener("click", function () { showScreen("practiceSelect"); });
+      els.entryChallenge.addEventListener("click", function () { showScreen("select"); });
+      els.backSelectBtn.addEventListener("click", function () { showScreen("home"); });
+      els.backPracticeBtn.addEventListener("click", function () { showScreen("home"); });
+
+      /* Ball rolls forward as in-tune time accumulates; each full
+         beat it passes through one gate, which lights up. Pausing
+         (off pitch / breathing) stops the ball; it never rolls back. */
+      function renderBeats() {
+        var acc = state.session ? Math.min(PASS_BEATS, state.session.accumulated) : 0;
+        els.ball.style.left = 7.5 + acc * 20.125 + "%"; // gates sit at 22/44/66/88%; start clear of the shield
+        var deg = acc * 160;
+        els.ball.style.transform = "rotate(" + deg + "deg)";
+        els.ballFace.style.transform = "rotate(" + (-deg) + "deg)";
+        var lit = Math.floor(acc);
+        gateEls.forEach(function (gate, i) {
+          gate.classList.toggle("lit", i < lit);
+        });
+        if (lit > prevLitGates && gateEls[lit - 1]) {
+          var gate = gateEls[lit - 1];
+          gate.classList.remove("pop");
+          void gate.offsetWidth;
+          gate.classList.add("pop");
+        }
+        prevLitGates = lit;
+      }
+
+      function renderPlay() {
+        var s = state.session;
+        if (!s) return;
+        var note = noteFromOffset(s.offsets[s.pos]);
+        els.playModeName.textContent = sessionName(s);
+        els.playProgress.textContent = "第 " + (s.pos + 1) + " / " + s.offsets.length + " 音";
+        els.bigNote.innerHTML = jianpuHTML(note);
+        els.actualName.innerHTML =
+          '<span class="dim">實際音高</span> ' + midiName(targetMidi()) +
+          ' <span class="dim">（' + INSTRUMENTS[state.instrument].label + " · A = " + state.aRef + "）</span>";
+        els.progressDots.innerHTML = "";
+        if (!isPracticeMode(s.modeId) && s.modeId !== "oni") {
+          s.offsets.forEach(function (offset, i) {
+            var dot = document.createElement("span");
+            var cls = "dot";
+            if (i === s.pos && !s.finished) cls += " current";
+            else if (s.results[i] === "passed") cls += " passed";
+            else if (s.results[i] === "skipped") cls += " skipped";
+            dot.className = cls;
+            dot.setAttribute("aria-label",
+              "第 " + (i + 1) + " 音 " + jianpuText(noteFromOffset(offset)) +
+              (s.results[i] === "passed" ? "，已通過" : s.results[i] === "skipped" ? "，未通過" : i === s.pos ? "，目前" : ""));
+            els.progressDots.appendChild(dot);
+          });
+        }
+        renderChart();
+        if (!state.transitioning) {
+          els.bigNote.classList.remove("pop");
+          els.ball.classList.remove("celebrate");
+        }
+        els.redoBtn.disabled = state.transitioning;
+        els.skipBtn.disabled = state.transitioning;
+        renderBeats();
+        syncMicButtons();
+      }
+
+      function finishSession() {
+        var s = state.session;
+        s.finished = true;
+        var passedCount = s.results.filter(function (r) { return r === "passed"; }).length;
+        var failed = [];
+        s.results.forEach(function (r, i) { if (r !== "passed") failed.push(s.offsets[i]); });
+        var allPassed = failed.length === 0;
+        els.endModeName.textContent = sessionName(s);
+        els.endProgress.textContent =
+          INSTRUMENTS[s.instrument].label + " · A = " + s.aRef;
+        els.endTitle.textContent = allPassed ? "通關！" : "走完了";
+        els.endTitle.className = "end-title" + (allPassed ? " clear" : "");
+        els.endStars.innerHTML = allPassed
+          ? '<span class="on">★</span><span class="on">★</span><span class="on">★</span>'
+          : '<span class="on">★</span><span class="off">★</span><span class="off">★</span>';
+        var unstable = [];
+        if (isPracticeMode(s.modeId)) {
+          s.results.forEach(function (r, i) {
+            if (r === "passed" && s.unstableFlags[i]) unstable.push(s.offsets[i]);
+          });
+        }
+        els.endSub.textContent = allPassed
+          ? "全部 " + s.offsets.length + " 音都通過了！" +
+            (unstable.length ? "不過有幾個音有點飄，下面提醒你多練。" : "")
+          : "通過 " + passedCount + " / " + s.offsets.length + " 音。";
+        els.failedWrap.hidden = allPassed;
+        els.failedList.className = "failed-list" + (failed.length > 14 ? " many" : "");
+        els.failedList.innerHTML = "";
+        failed.forEach(function (offset) {
+          var chip = document.createElement("span");
+          chip.className = "chip skipped";
+          chip.innerHTML = jianpuHTML(noteFromOffset(offset)) + '<span class="mark">✕</span>';
+          chip.setAttribute("aria-label", jianpuText(noteFromOffset(offset)) + "，未通過");
+          els.failedList.appendChild(chip);
+        });
+        // Practice: list notes that passed but wobbled, offer a re-run of just those.
+        var showUnstable = isPracticeMode(s.modeId);
+        els.unstableWrap.hidden = !showUnstable;
+        els.unstableList.innerHTML = "";
+        els.unstableWrap.classList.toggle("has-unstable", !!(showUnstable && unstable.length));
+        els.unstableWrap.classList.toggle("all-stable", !!(showUnstable && !unstable.length && passedCount));
+        if (showUnstable && unstable.length) {
+          els.unstableLabel.textContent = "⚠ 這幾個音有點飄，多練幾次";
+          els.unstableList.className = "failed-list" + (unstable.length > 14 ? " many" : "");
+          unstable.forEach(function (offset) {
+            var chip = document.createElement("span");
+            chip.className = "chip unstable";
+            chip.innerHTML = jianpuHTML(noteFromOffset(offset)) + '<span class="mark">〜</span>';
+            chip.setAttribute("aria-label", jianpuText(noteFromOffset(offset)) + "，通過但不穩");
+            els.unstableList.appendChild(chip);
+          });
+          els.unstableNote.textContent = "按下面大按鈕，只練這幾個音。";
+        } else if (showUnstable) {
+          els.unstableLabel.textContent = passedCount
+            ? "★ 通過的音都穩穩的，太厲害了！" : "這次先這樣，下次再來。";
+          els.unstableList.className = "failed-list";
+          els.unstableNote.textContent = "";
+        }
+        els.retryUnstableBtn.hidden = !(showUnstable && unstable.length);
+        if (unstable.length) {
+          els.retryUnstableBtn.textContent = "再練這幾個音（" + unstable.length + " 音）";
+        }
+        els.endCard.classList.toggle("compact", failed.length + unstable.length > 8);
+        // Challenge cleared (every note passed) and not the last level:
+        // offer a direct jump to the next level. Oni mode has no next.
+        var nextLevelId = allPassed ? NEXT_LEVEL[s.modeId] : null;
+        els.nextLevelBtn.hidden = !nextLevelId;
+        if (nextLevelId) {
+          els.nextLevelBtn.textContent = "下一關：" + MODES[nextLevelId].name + " →";
+          els.nextLevelBtn.setAttribute("data-next-level", nextLevelId);
+        } else {
+          els.nextLevelBtn.removeAttribute("data-next-level");
+        }
+        els.replayBtn.textContent = s.isRetry ? "再練全部 33 音" : "再玩一次";
+        els.replayBtn.className = unstable.length || nextLevelId ? "" : "primary";
+        // Challenge cleared: preview the ball's next-stage outfit.
+        if (allPassed && nextLevelId) {
+          els.evoPreview.hidden = false;
+          els.evoCurrent.innerHTML = evoBallHTML(s.modeId);
+          els.evoArrow.hidden = false;
+          els.evoNext.hidden = false;
+          els.evoNext.innerHTML = evoBallHTML(nextLevelId);
+          els.evoText.textContent = "小球進化！下一關是這個造型";
+        } else if (allPassed && s.modeId === "oni") {
+          els.evoPreview.hidden = false;
+          els.evoCurrent.innerHTML = evoBallHTML("oni");
+          els.evoArrow.hidden = true;
+          els.evoNext.hidden = true;
+          els.evoNext.innerHTML = "";
+          els.evoText.textContent = "惡鬼戰士完成！";
+        } else {
+          els.evoPreview.hidden = true;
+        }
+        resetNeedleToCenter();
+        renderPlay();
+        els.endOverlay.hidden = false;
+        if (allPassed) spawnCelebration();
+        syncMicButtons();
+      }
+
+      /* Advance after a pass. nextScreen is "play" from the timer, or
+         "home"/"select" when leaving during the brief pass display. */
+      function advanceAfterPass(nextScreen) {
+        var s = state.session;
+        state.transitioning = false;
+        if (!s) { showScreen(nextScreen === "play" ? "home" : nextScreen); return; }
+        if (s.pos >= s.offsets.length - 1) {
+          if (nextScreen === "play") {
+            finishSession();
+          } else {
+            s.finished = true;
+            showScreen(nextScreen);
+          }
+          return;
+        }
+        s.pos += 1;
+        s.accumulated = 0;
+        setHeard("");
+        resetNeedleToCenter();
+        if (nextScreen === "play") {
+          renderPlay();
+          setStatus(state.listening ? "等待吹奏…" : "按「開始測音準」吹目標音", "dim");
+        } else {
+          showScreen(nextScreen);
+        }
+      }
+
+      function spawnCelebration() {
+        var symbols = ["★", "♪", "♫", "✦", "●"];
+        var colors = ["#e6494d", "#f08c00", "#fab005", "#20c997", "#339af0", "#9775fa", "#f783ac"];
+        els.celebration.innerHTML = "";
+        for (var i = 0; i < 28; i++) {
+          var piece = document.createElement("span");
+          piece.className = "piece";
+          piece.textContent = symbols[i % symbols.length];
+          piece.style.left = Math.random() * 96 + "%";
+          piece.style.color = colors[i % colors.length];
+          piece.style.fontSize = 18 + Math.random() * 26 + "px";
+          piece.style.animationDelay = Math.random() * 0.25 + "s";
+          els.celebration.appendChild(piece);
+        }
+        setTimeout(function () { els.celebration.innerHTML = ""; }, 1300);
+      }
+
+      function onPass() {
+        var s = state.session;
+        s.results[s.pos] = "passed";
+        s.unstableFlags[s.pos] = isUnstableStats(s.stats[s.pos]);
+        s.accumulated = PASS_BEATS;
+        state.transitioning = true;
+        setHeard("");
+        renderPlay();
+        els.bigNote.classList.add("pop");
+        els.ball.classList.add("celebrate");
+        resetNeedleToCenter();
+        spawnCelebration();
+        setStatus("★ 通過！★", "good");
+        clearTimeout(state.transitionTimer);
+        state.transitionTimer = setTimeout(function () { advanceAfterPass("play"); }, 900);
+      }
+
+      els.skipBtn.addEventListener("click", function () {
+        var s = state.session;
+        if (!s || s.finished || state.transitioning) return;
+        s.results[s.pos] = "skipped";
+        s.unstableFlags[s.pos] = false;
+        setHeard("");
+        if (s.pos >= s.offsets.length - 1) {
+          renderPlay();
+          finishSession();
+          return;
+        }
+        s.pos += 1;
+        s.accumulated = 0;
+        resetNeedleToCenter();
+        renderPlay();
+        setStatus("未通過，換下一個", "warn");
+      });
+      els.redoBtn.addEventListener("click", function () {
+        var s = state.session;
+        if (!s || s.finished || state.transitioning) return;
+        s.results[s.pos] = null;
+        s.unstableFlags[s.pos] = false;
+        s.stats[s.pos] = createNoteStats();
+        s.accumulated = 0;
+        setHeard("");
+        resetNeedleToCenter();
+        renderPlay();
+        setStatus(state.listening ? "重新來，等待吹奏…" : "按「開始測音準」吹目標音", "dim");
+      });
+      function goBack() {
+        var dest = !state.session ? "home" : isPracticeMode(state.session.modeId) ? "practiceSelect" : "select";
+        if (state.transitioning) {
+          clearTimeout(state.transitionTimer);
+          advanceAfterPass(dest);
+        } else {
+          showScreen(dest);
+        }
+      }
+      els.backBtn.addEventListener("click", goBack);
+      els.endHomeBtn.addEventListener("click", function () {
+        els.endOverlay.hidden = true;
+        showScreen("home");
+      });
+      els.replayBtn.addEventListener("click", function () {
+        if (!state.session) return;
+        startMode(state.session.modeId, { forceNew: true });
+      });
+      els.nextLevelBtn.addEventListener("click", function () {
+        var nextLevelId = els.nextLevelBtn.getAttribute("data-next-level");
+        if (!nextLevelId || !MODES[nextLevelId]) return;
+        // Instrument, 440/442 and microphone state carry over untouched.
+        startMode(nextLevelId, { forceNew: true });
+      });
+      els.retryUnstableBtn.addEventListener("click", function () {
+        var s = state.session;
+        if (!s || !isPracticeMode(s.modeId)) return;
+        var offsets = [];
+        s.results.forEach(function (r, i) {
+          if (r === "passed" && s.unstableFlags[i]) offsets.push(s.offsets[i]);
+        });
+        if (!offsets.length) return;
+        startMode(s.modeId, { offsets: offsets, isRetry: true, forceNew: true });
+      });
+
+      /* ================= pitch detection (YIN) =================
+         Field-tested with a real saxophone: needle steady. Keep the
+         window, thresholds and smoothing exactly as tested. */
+      function yinPitch(buf, sampleRate, minFreq, maxFreq) {
+        var W = 2048;
+        if (buf.length < W) return null;
+        var start = buf.length - W;
+        var tauMin = Math.max(2, Math.floor(sampleRate / maxFreq));
+        var tauMax = Math.min(W - 2, Math.ceil(sampleRate / minFreq));
+
+        // RMS gate: silence / breath noise
+        var sumSq = 0;
+        for (var i = 0; i < W; i++) { var v = buf[start + i]; sumSq += v * v; }
+        var rms = Math.sqrt(sumSq / W);
+        if (rms < 0.008) return { silent: true, rms: rms };
+
+        // Difference function (from tau=1 so the cumulative-mean
+        // normalization below is valid at small tau / high notes)
+        var diff = new Float32Array(tauMax + 1);
+        for (var tau = 1; tau <= tauMax; tau++) {
+          var s = 0;
+          var limit = W - tau;
+          for (var j = 0; j < limit; j++) {
+            var d = buf[start + j] - buf[start + j + tau];
+            s += d * d;
+          }
+          diff[tau] = s;
+        }
+        // Cumulative mean normalized difference
+        var cmnd = new Float32Array(tauMax + 1);
+        cmnd[0] = 1;
+        var running = 0;
+        for (var t = 1; t <= tauMax; t++) {
+          running += diff[t];
+          cmnd[t] = running > 0 ? diff[t] * t / running : 1;
+        }
+        // First dip below threshold, then walk to its local minimum
+        var threshold = 0.12;
+        var tauEst = -1;
+        for (var k = tauMin; k <= tauMax; k++) {
+          if (cmnd[k] < threshold) {
+            while (k + 1 <= tauMax && cmnd[k + 1] < cmnd[k]) k++;
+            tauEst = k;
+            break;
+          }
+        }
+        if (tauEst === -1) {
+          // No clear dip: accept global minimum only if reasonably clear
+          var best = tauMin;
+          for (var m = tauMin + 1; m <= tauMax; m++) if (cmnd[m] < cmnd[best]) best = m;
+          if (cmnd[best] > 0.22) return { unclear: true, rms: rms };
+          tauEst = best;
+        }
+        // Parabolic interpolation for sub-sample accuracy
+        var refined = tauEst;
+        if (tauEst > tauMin && tauEst < tauMax) {
+          var a = cmnd[tauEst - 1], b2 = cmnd[tauEst], c = cmnd[tauEst + 1];
+          var denom = a + c - 2 * b2;
+          if (denom !== 0) refined = tauEst + 0.5 * (a - c) / denom;
+        }
+        var freq = sampleRate / refined;
+
+        // Octave-up guard: if strong energy exists at freq/2, the real
+        // fundamental is an octave below (harmonic fooled the detector).
+        if (freq / 2 >= minFreq * 0.94) {
+          var magHalf = goertzel(buf, start, W, freq / 2, sampleRate);
+          var magFull = goertzel(buf, start, W, freq, sampleRate);
+          if (magHalf > 0.38 * magFull) freq = freq / 2;
+        }
+        return { freq: freq, clarity: 1 - cmnd[tauEst], rms: rms };
+      }
+
+      function goertzel(buf, start, len, freq, sampleRate) {
+        var omega = 2 * Math.PI * freq / sampleRate;
+        var coeff = 2 * Math.cos(omega);
+        var s0 = 0, s1 = 0, s2 = 0;
+        for (var i = 0; i < len; i++) {
+          // Hann window reduces leakage from neighbouring harmonics
+          var w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (len - 1));
+          s0 = buf[start + i] * w + coeff * s1 - s2;
+          s2 = s1; s1 = s0;
+        }
+        return Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - coeff * s1 * s2));
+      }
+
+      /* ================= audio session ================= */
+      var audio = {
+        ctx: null, stream: null, analyser: null, buf: null,
+        raf: 0, lastAnalysis: 0, lastTick: 0,
+        history: [],            // recent accepted midi-float values (median filter)
+        soundSince: 0,          // when current sound started (attack rejection)
+        lastHeardAt: 0,         // last accepted pitch time
+        needleCents: 0,         // smoothed needle position
+        needleTarget: 0,
+        needleVisible: false,
+        needleResetting: false, // gliding back to centre for the next note
+        needleResetRaf: 0,
+      };
+
+      /* New note (pass / skip / redo / start): glide the needle smoothly
+         back to the centre and wait there, visible, until the next blow.
+         While gliding, pitch readings do not pull the needle away; once
+         centred, the usual gentle damping takes over from the middle. */
+      function resetNeedleToCenter() {
+        audio.needleTarget = 0;
+        audio.needleResetting = true;
+        audio.needleVisible = true;
+        els.needle.className = "needle";
+        els.ball.classList.remove("happy");
+        if (state.listening) return; // the audio loop performs the glide
+        cancelAnimationFrame(audio.needleResetRaf);
+        var step = function () {
+          if (state.listening) return; // audio loop takes over
+          var delta = -audio.needleCents * 0.09;
+          if (delta > 0.55) delta = 0.55;
+          if (delta < -0.55) delta = -0.55;
+          audio.needleCents += delta;
+          if (Math.abs(audio.needleCents) < 0.06) {
+            audio.needleCents = 0;
+            audio.needleResetting = false;
+          }
+          els.needleWrap.style.transform = "translateX(" + audio.needleCents + "%)";
+          els.needleWrap.style.opacity = state.screen === "play" ? "0.85" : "0";
+          if (audio.needleResetting) audio.needleResetRaf = requestAnimationFrame(step);
+        };
+        audio.needleResetRaf = requestAnimationFrame(step);
+      }
+
+      /* Microphone permission for THIS page is separate from the
+         dictation/keyboard microphone permission. Also, when this page
+         is embedded in a frame whose Permissions Policy does not allow
+         "microphone", getUserMedia is rejected by the browser no
+         matter what the device settings say; page code cannot bypass
+         that. The working route, verified with a real saxophone, is
+         to download this page as an HTML file and open the file
+         directly in Chrome. */
+      var micPermission = "unknown"; // granted | prompt | denied | unknown
+      var micPolicyAllows = null;    // true | false | null (cannot tell)
+
+      function policyAllowsMic() {
+        try {
+          var pp = document.permissionsPolicy || document.featurePolicy;
+          if (pp && typeof pp.allowsFeature === "function") {
+            return pp.allowsFeature("microphone");
+          }
+        } catch (e) { /* fall through */ }
+        return null;
+      }
+
+      function updateMicState() {
+        var html;
+        var blocked = false;
+        if (state.listening) {
+          html = "<b>麥克風已開啟</b>，選模式開始吹。";
+        } else if (micPolicyAllows === false) {
+          blocked = true;
+          html = "<b>嵌入畫面擋住麥克風。</b>點下面「開網頁版」就可以玩。";
+        } else if (micPermission === "granted") {
+          html = "麥克風<b>已允許</b>，按開始即可。";
+        } else if (micPermission === "denied") {
+          blocked = true;
+          html = "麥克風<b>被封鎖</b>，按開始看解除方法。";
+        } else if (micPermission === "prompt") {
+          html = "按開始後，瀏覽器詢問請按「允許」。";
+        } else {
+          html = "按開始後，瀏覽器詢問請按「允許」。";
+        }
+        els.micState.innerHTML = html;
+        els.micState.classList.toggle("blocked", blocked);
+      }
+
+      function queryMicPermission() {
+        micPolicyAllows = policyAllowsMic();
+        updateMicState();
+        if (!navigator.permissions || typeof navigator.permissions.query !== "function") return;
+        try {
+          var result = navigator.permissions.query({ name: "microphone" });
+          if (result && typeof result.then === "function") {
+            result.then(function (status) {
+              micPermission = status.state;
+              updateMicState();
+              status.onchange = function () {
+                micPermission = status.state;
+                updateMicState();
+              };
+            }).catch(function () { /* browser does not support querying microphone */ });
+          }
+        } catch (e) { /* unsupported: keep the generic guidance */ }
+      }
+
+      /* Hosted web version: the fallback when an embedded frame blocks
+         the microphone. Already there: never show the jump button. */
+      function isWebVersionHost() {
+        try { return window.location.hostname === "aitestfor0918.github.io"; }
+        catch (e) { return false; }
+      }
+      if (isWebVersionHost() && els.webVersionLink) els.webVersionLink.hidden = true;
+      function showError(html, diag, offerWebVersion) {
+        els.errorText.innerHTML = html;
+        els.errorDiag.textContent = diag || "";
+        els.webVersionBtn.hidden = !(offerWebVersion && !isWebVersionHost());
+        els.errorOverlay.hidden = false;
+      }
+      function hideError() { els.errorOverlay.hidden = true; }
+      els.errorCloseBtn.addEventListener("click", hideError);
+
+      var POLICY_BLOCKED_HTML =
+        "<b>嵌入畫面擋住麥克風。</b>按下面「開網頁版玩」，到網頁版吹就可以。";
+
+      function micErrorInfo(err, firstErr) {
+        var name = err && err.name ? err.name : "UnknownError";
+        var diag = "瀏覽器回報：" + name +
+          (err && err.message ? "（" + err.message + "）" : "") +
+          (firstErr && firstErr.name && firstErr.name !== name
+            ? "；第一次嘗試：" + firstErr.name : "") +
+          "；頁面權限狀態：" + micPermission +
+          "；嵌入畫面放行麥克風：" +
+          (micPolicyAllows === null ? "無法判斷" : micPolicyAllows ? "是" : "否");
+        if (micPolicyAllows === false && (name === "NotAllowedError" || name === "SecurityError")) {
+          return { status: "嵌入畫面被擋住麥克風", html: POLICY_BLOCKED_HTML, diag: diag, webVersion: true };
+        }
+        if (name === "NotAllowedError" || name === "SecurityError") {
+          return {
+            status: "麥克風權限被拒絕",
+            html: "<b>麥克風被封鎖。</b>請在瀏覽器設定允許麥克風，或按下面開網頁版玩。",
+            diag: diag,
+            webVersion: true,
+          };
+        }
+        if (name === "NotFoundError" || name === "OverconstrainedError") {
+          return {
+            status: "找不到可用的麥克風",
+            html: "<b>找不到麥克風。</b>請檢查裝置後重試。",
+            diag: diag,
+          };
+        }
+        if (name === "NotReadableError") {
+          return {
+            status: "麥克風被其他程式占用",
+            html: "<b>麥克風被其他程式占用。</b>關閉後重試。",
+            diag: diag,
+          };
+        }
+        if (name === "AbortError") {
+          return {
+            status: "麥克風啟動被中斷",
+            html: "<b>麥克風啟動中斷。</b>請重試。",
+            diag: diag,
+          };
+        }
+        return {
+          status: "麥克風啟動失敗（" + name + "）",
+          html: "<b>麥克風啟動失敗。</b>請下載 HTML，用 Chrome 開啟重試。",
+          diag: diag,
+        };
+      }
+
+      function startListening() {
+        hideError();
+        micPolicyAllows = policyAllowsMic();
+        if (!window.isSecureContext) {
+          showError("<b>這個開啟方式不允許麥克風。</b>按下面開網頁版玩，或下載 HTML 用 Chrome 開啟。",
+            "瀏覽器回報：非安全連線（isSecureContext = false）", true);
+          if (state.screen === "play") setStatus("這個開啟方式不允許麥克風", "warn");
+          updateMicState();
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showError("<b>這個瀏覽器不支援麥克風。</b>按下面開網頁版玩，或下載 HTML 用 Chrome 開啟。",
+            "瀏覽器回報：navigator.mediaDevices.getUserMedia 不存在", true);
+          if (state.screen === "play") setStatus("這個瀏覽器不支援麥克風", "warn");
+          updateMicState();
+          return;
+        }
+        micBtns.forEach(function (btn) { btn.disabled = true; btn.textContent = "開啟麥克風中…"; });
+        if (state.screen === "play") setStatus("開啟麥克風中…請按「允許」", "dim");
+        /* Create/resume the AudioContext and call getUserMedia right
+           here, synchronously inside the tap, so the browser still
+           counts this as a user gesture. Nothing is awaited first. */
+        try {
+          if (!audio.ctx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            audio.ctx = new AC();
+          }
+          if (audio.ctx.state === "suspended") audio.ctx.resume();
+        } catch (e) { audio.ctx = null; }
+        var firstErr = null;
+        navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+            channelCount: 1,
+          },
+        }).catch(function (err) {
+          /* Constraints may be rejected on some devices; fall back to
+             the plain request once before giving up. No sampleRate or
+             deviceId is ever specified. */
+          firstErr = err;
+          return navigator.mediaDevices.getUserMedia({ audio: true });
+        }).then(function (stream) {
+          audio.stream = stream;
+          var track = stream.getAudioTracks()[0];
+          if (track) {
+            if (typeof track.applyConstraints === "function") {
+              try {
+                var applied = track.applyConstraints({
+                  echoCancellation: false,
+                  noiseSuppression: false,
+                  autoGainControl: false,
+                });
+                if (applied && typeof applied.catch === "function") applied.catch(function () {});
+              } catch (e) { /* keep the stream as-is */ }
+            }
+            track.addEventListener("mute", function () {
+              if (state.listening && state.screen === "play" && !state.transitioning) {
+                setStatus("麥克風被占用", "warn");
+              }
+            });
+            track.addEventListener("unmute", function () {
+              if (state.listening && state.screen === "play" && !state.transitioning) {
+                setStatus("等待吹奏…", "dim");
+              }
+            });
+            track.addEventListener("ended", function () {
+              if (!state.listening) return;
+              stopListening();
+              if (state.screen === "play") setStatus("麥克風被系統中斷", "warn");
+              showError("<b>麥克風被系統中斷。</b>請重試。",
+                "瀏覽器回報：麥克風音軌已結束（track ended）");
+              updateMicState();
+            });
+          }
+          if (!audio.ctx) {
+            var AC2 = window.AudioContext || window.webkitAudioContext;
+            audio.ctx = new AC2();
+          }
+          var source = audio.ctx.createMediaStreamSource(stream);
+          audio.analyser = audio.ctx.createAnalyser();
+          audio.analyser.fftSize = 4096;
+          source.connect(audio.analyser);
+          audio.buf = new Float32Array(audio.analyser.fftSize);
+          return audio.ctx.resume();
+        }).then(function () {
+          state.listening = true;
+          syncMicButtons();
+          updateMicState();
+          if (state.screen === "play" && !state.transitioning) setStatus("等待吹奏…", "dim");
+          queryMicPermission();
+          var now = performance.now();
+          audio.lastTick = now;
+          audio.lastAnalysis = 0;
+          audio.history = [];
+          resetNeedleToCenter();
+          cancelAnimationFrame(audio.raf);
+          audio.raf = requestAnimationFrame(loop);
+        }).catch(function (err) {
+          syncMicButtons();
+          if (audio.stream) audio.stream.getTracks().forEach(function (t) { t.stop(); });
+          if (audio.ctx) { try { audio.ctx.close(); } catch (e) {} }
+          audio.stream = null; audio.ctx = null; audio.analyser = null;
+          var info = micErrorInfo(err, firstErr);
+          showError(info.html, info.diag, info.webVersion);
+          if (state.screen === "play") setStatus(info.status, "warn");
+          queryMicPermission();
+        });
+      }
+
+      function stopListening() {
+        state.listening = false;
+        cancelAnimationFrame(audio.raf);
+        if (audio.stream) audio.stream.getTracks().forEach(function (t) { t.stop(); });
+        if (audio.ctx) audio.ctx.close();
+        audio.stream = null; audio.ctx = null; audio.analyser = null;
+        els.ball.classList.remove("happy");
+        els.needleWrap.style.opacity = "0";
+        syncMicButtons();
+        updateMicState();
+        if (state.screen === "play" && !state.transitioning) {
+          setStatus("麥克風已停止，進度保留", "dim");
+          setHeard("");
+        }
+      }
+
+      micBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          if (state.listening) stopListening(); else startListening();
+        });
+      });
+      els.retryBtn.addEventListener("click", function () {
+        if (!state.listening) startListening();
+      });
+
+      /* Display-only needle mapping: very gentle near the centre
+         (strongly compressed, so ordinary small wobble barely moves
+         the needle), heavily compressed further out too. The green
+         zone is drawn wider (34%-66% of the gauge) and exactly
+         +-10 cents still lands on its edge, so in/out of tune and
+         flat/sharp stay obvious at a glance. The pass standard
+         itself is unchanged: +-10 cents. */
+      function needleDisplayCents(cents) {
+        var sign = cents < 0 ? -1 : 1;
+        var a = Math.abs(cents);
+        var mapped;
+        if (a <= 10) {
+          mapped = 16 * Math.pow(a / 10, 1.75);
+        } else {
+          mapped = 16 + 16 * (1 - Math.exp(-(a - 10) / 20));
+        }
+        return sign * mapped;
+      }
+
+      function median(arr) {
+        var s = arr.slice().sort(function (x, y) { return x - y; });
+        var mid = Math.floor(s.length / 2);
+        return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+      }
+
+      function analyze(now) {
+        var dt = Math.min(0.25, (now - audio.lastTick) / 1000);
+        audio.lastTick = now;
+        if (state.screen !== "play" || !state.session || state.session.finished) return;
+
+        audio.analyser.getFloatTimeDomainData(audio.buf);
+        var inst = INSTRUMENTS[state.instrument];
+        var result = yinPitch(audio.buf, audio.ctx.sampleRate, inst.minFreq, inst.maxFreq);
+
+        if (!result || result.silent || result.unclear) {
+          // No reliable pitch: hold needle, fade it, pause accumulation.
+          if (now - audio.lastHeardAt > 350) {
+            audio.history = [];
+            audio.soundSince = 0;
+            els.ball.classList.remove("happy");
+            setHeard("");
+            if (!state.transitioning) {
+              setStatus(result && result.unclear && result.rms > 0.03
+                ? "聲音不清楚，吹穩一點"
+                : "等待吹奏…", "dim");
+            }
+          }
+          return;
+        }
+
+        var midiFloat = 69 + 12 * Math.log2(result.freq / state.aRef);
+        if (audio.history.length === 0) audio.soundSince = now;
+        audio.history.push(midiFloat);
+        if (audio.history.length > 5) audio.history.shift();
+        audio.lastHeardAt = now;
+
+        var medMidi = median(audio.history);
+        var cents = (medMidi - targetMidi()) * 100;
+        if (!state.transitioning && !audio.needleResetting) {
+          audio.needleTarget = needleDisplayCents(cents);
+          audio.needleVisible = true;
+        }
+
+        // Stability: recent frames agree and attack transient has passed.
+        var stable = audio.history.length >= 3 && now - audio.soundSince > 130 &&
+          audio.history.slice(-3).every(function (m) { return Math.abs(m - medMidi) < 0.4; });
+
+        var inTune = Math.abs(cents) <= 10;
+        if (!state.transitioning && !audio.needleResetting) {
+          els.needle.className = "needle" + (inTune ? " in-tune" : Math.abs(cents) <= 50 ? " off" : "");
+          els.ball.classList.toggle("happy", inTune);
+        }
+        if (!state.transitioning && stable && Math.abs(cents) <= 50) {
+          recordNoteCents(state.session.stats[state.session.pos], cents);
+        }
+
+        if (state.transitioning) return;
+
+        if (Math.abs(cents) > 50) {
+          setStatus("音高不對", "bad");
+          setHeard("目前聽到 " + midiName(medMidi));
+        } else if (inTune) {
+          setStatus("很準，保持住", "good");
+          setHeard("");
+        } else if (cents < 0) {
+          setStatus("偏低一點", "warn");
+          setHeard("");
+        } else {
+          setStatus("偏高一點", "warn");
+          setHeard("");
+        }
+
+        if (stable && inTune) {
+          state.session.accumulated += dt;
+          if (state.session.accumulated >= PASS_BEATS) { onPass(); return; }
+          renderBeats();
+        }
+      }
+
+      function loop(now) {
+        if (!state.listening) return;
+        audio.raf = requestAnimationFrame(loop);
+
+        if (now - audio.lastAnalysis >= 45) {
+          audio.lastAnalysis = now;
+          analyze(now);
+        }
+
+        if (audio.needleResetting) {
+          // Smooth glide back to the centre for the next note.
+          var glide = -audio.needleCents * 0.09;
+          if (glide > 0.55) glide = 0.55;
+          if (glide < -0.55) glide = -0.55;
+          audio.needleCents += glide;
+          if (Math.abs(audio.needleCents) < 0.06) {
+            audio.needleCents = 0;
+            audio.needleResetting = false;
+          }
+        } else {
+          // Very heavily damped, slow speed-limited needle: it drifts
+          // gently near the centre instead of swaying back and forth.
+          var needleDelta = (audio.needleTarget - audio.needleCents) * 0.035;
+          if (needleDelta > 0.13) needleDelta = 0.13;
+          if (needleDelta < -0.13) needleDelta = -0.13;
+          audio.needleCents += needleDelta;
+        }
+        var heard = now - audio.lastHeardAt < 350;
+        els.needleWrap.style.transform = "translateX(" + audio.needleCents + "%)";
+        els.needleWrap.style.opacity =
+          state.screen === "play" && audio.needleVisible
+            ? (heard || audio.needleResetting ? "1" : "0.55") : "0";
+      }
+
+      /* ================= add to home screen =================
+         Chrome/Android: use the browser install prompt when offered.
+         iPhone/iPad Safari has no prompt, so the button shows the
+         two-tap instruction instead. Already installed: no button. */
+      var deferredInstall = null;
+      var installBtn = $("install-btn");
+      var installHint = $("install-hint");
+      var isStandalone = (window.matchMedia &&
+          window.matchMedia("(display-mode: standalone)").matches) ||
+        window.navigator.standalone === true;
+      var isIosSafari = /iPhone|iPad|iPod/.test(window.navigator.userAgent) &&
+        /Safari/.test(window.navigator.userAgent) &&
+        !/CriOS|FxiOS|EdgiOS/.test(window.navigator.userAgent);
+      if (!isStandalone && isIosSafari) installBtn.hidden = false;
+      window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        deferredInstall = e;
+        if (!isStandalone) installBtn.hidden = false;
+      });
+      window.addEventListener("appinstalled", function () {
+        deferredInstall = null;
+        installBtn.hidden = true;
+        installHint.hidden = true;
+      });
+      installBtn.addEventListener("click", function () {
+        if (deferredInstall) {
+          var promptEvent = deferredInstall;
+          deferredInstall = null;
+          promptEvent["prompt"](); // browser install prompt
+          if (promptEvent.userChoice && promptEvent.userChoice.then) {
+            promptEvent.userChoice.then(function () { installBtn.hidden = true; })
+              .catch(function () { /* dismissed */ });
+          }
+        } else {
+          installHint.hidden = !installHint.hidden;
+        }
+      });
+
+      /* ================= init ================= */
+      renderHome();
+      queryMicPermission();
+    </script>
+  </body>
+</html>
